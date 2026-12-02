@@ -6,6 +6,7 @@
 - 新增上午「前端 × GAS Web App」簡報（docs/morning/slides.html）
 - 新增上午 Web App 教具：公告平台 V1–V5、離線預覽與 12 項測試（docs/morning/webapp/），`npm test` 一併執行
 - 介紹頁與 README 加上整套課程入口
+- 新增補充教材（docs/supplement/）：之前 GAS 課程的 6 份 HTML 講義；課前準備延伸閱讀改連到 Vibe Coding 講義
 
 ## 1.0.0（2026-12-02）首次公開
 

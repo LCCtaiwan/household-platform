@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>課後加碼 · 網頁前端查文獻</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --ink:#0F2A43;
+    --ink-soft:#1D3E5C;
+    --paper:#F5F2EC;
+    --paper-line:#E4DED2;
+    --amber:#E8912D;
+    --amber-deep:#C56E14;
+    --teal:#2E7D74;
+    --red:#B23A38;
+    --white:#FBFAF6;
+    --mut:#5E6B78;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:'Noto Sans TC',sans-serif;background:var(--ink);color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased}
+  code,.mono{font-family:'JetBrains Mono',monospace}
+
+  .slide{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:72px 32px;position:relative;border-bottom:1px solid rgba(255,255,255,.06)}
+  .slide.paper{background:var(--paper)}
+  .slide.ink{background:var(--ink);color:var(--white)}
+  .inner{width:100%;max-width:1000px}
+
+  .slide.paper::before,.slide.paper::after{content:"+";position:absolute;color:var(--paper-line);font-family:'JetBrains Mono';font-size:22px}
+  .slide.paper::before{top:26px;left:26px}
+  .slide.paper::after{bottom:26px;right:26px}
+
+  .eyebrow{font-family:'JetBrains Mono';font-size:12px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:var(--amber-deep);margin-bottom:22px;display:flex;align-items:center;gap:12px}
+  .ink .eyebrow{color:var(--amber)}
+  .eyebrow::before{content:"";width:34px;height:2px;background:currentColor;display:inline-block}
+
+  h1{font-size:clamp(38px,6vw,74px);line-height:1.04;font-weight:900;letter-spacing:-.02em}
+  h2{font-size:clamp(28px,4.2vw,46px);line-height:1.12;font-weight:900;letter-spacing:-.01em;margin-bottom:8px}
+  .lead{font-size:clamp(17px,2vw,21px);color:var(--mut);max-width:660px;margin-top:20px}
+  .ink .lead{color:#B9C6D2}
+
+  .pageno{position:absolute;bottom:28px;left:32px;font-family:'JetBrains Mono';font-size:12px;letter-spacing:.2em;color:var(--mut)}
+  .ink .pageno{color:#6E8296}
+
+  /* cover */
+  .cover h1{color:var(--white)}
+  .cover .kick{font-family:'JetBrains Mono';color:var(--amber);font-size:14px;letter-spacing:.3em;margin-bottom:28px;text-transform:uppercase}
+  .cover .rx{font-size:120px;line-height:1;color:var(--amber);font-family:'JetBrains Mono';font-weight:700;opacity:.9;margin-bottom:10px}
+  .cover .meta{margin-top:44px;display:flex;flex-wrap:wrap;gap:14px}
+  .chip{font-family:'JetBrains Mono';font-size:13px;letter-spacing:.05em;border:1px solid rgba(255,255,255,.25);color:#CFDAE4;padding:8px 16px;border-radius:2px}
+  .chip.hot{border-color:var(--amber);color:var(--amber)}
+
+  /* bonus badge */
+  .bonus{display:inline-flex;align-items:center;gap:10px;background:var(--amber);color:var(--ink);font-family:'JetBrains Mono';font-size:12px;font-weight:700;letter-spacing:.15em;padding:8px 16px;border-radius:2px;margin-bottom:24px;text-transform:uppercase}
+
+  /* when to / not to */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+  .split .half{background:var(--white);border:1px solid var(--paper-line);padding:24px;border-radius:2px;border-top:3px solid var(--teal)}
+  .split .half.no{border-top-color:var(--red)}
+  .split .half .ht{font-family:'JetBrains Mono';font-weight:700;font-size:15px;color:var(--teal);margin-bottom:12px;letter-spacing:.05em}
+  .split .half.no .ht{color:var(--red)}
+  .split .half ul{list-style:none}
+  .split .half li{padding:7px 0;font-size:14.5px;color:var(--mut);border-bottom:1px dashed var(--paper-line);display:flex;gap:10px}
+  .split .half li:last-child{border:none}
+  .split .half li::before{content:"▸";color:var(--teal);font-weight:700}
+  .split .half.no li::before{content:"×";color:var(--red);font-weight:700}
+
+  /* flow */
+  .flow{display:flex;flex-direction:column;gap:0;margin-top:14px}
+  .node{display:grid;grid-template-columns:56px 1fr;gap:20px;align-items:start;padding:18px 0;position:relative}
+  .node:not(:last-child)::after{content:"";position:absolute;left:27px;top:56px;bottom:-18px;width:2px;background:repeating-linear-gradient(var(--paper-line) 0 5px,transparent 5px 10px)}
+  .dot{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-family:'JetBrains Mono';font-weight:700;font-size:20px;background:var(--ink);color:var(--amber);z-index:1}
+  .node.tail .dot{background:var(--amber);color:var(--ink)}
+  .node h3{font-size:19px;font-weight:700;margin-bottom:2px}
+  .node p{color:var(--mut);font-size:15px}
+  .node .tag{font-family:'JetBrains Mono';font-size:12px;color:var(--teal);letter-spacing:.05em}
+
+  /* terminal */
+  .terminal{background:var(--ink);border-radius:6px;overflow:hidden;margin-top:24px;box-shadow:0 20px 50px -20px rgba(15,42,67,.6)}
+  .term-bar{background:var(--ink-soft);padding:11px 16px;display:flex;gap:8px;align-items:center}
+  .term-bar span.dotb{width:11px;height:11px;border-radius:50%;background:#3A5670}
+  .term-bar span.dotb:first-child{background:#E8912D}
+  .term-bar .fn{margin-left:12px;font-family:'JetBrains Mono';font-size:12px;color:#8AA0B4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .copy-btn{font-family:'JetBrains Mono';font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink);background:var(--amber);border:none;padding:6px 13px;border-radius:3px;cursor:pointer;transition:opacity .18s,transform .1s;white-space:nowrap}
+  .copy-btn:hover{opacity:.88}
+  .copy-btn:active{transform:scale(.95)}
+  .copy-btn.copied{background:var(--teal);color:#fff}
+  .terminal pre{padding:22px;overflow-x:auto;font-family:'JetBrains Mono';font-size:13px;line-height:1.85;color:#CFE0EE;white-space:pre-wrap;word-break:break-word}
+  .terminal .c{color:#6E8296}
+  .terminal .k{color:#E8912D}
+  .terminal .s{color:#7FC5A0}
+  .terminal .t{color:#8AA0B4}
+
+  /* callout */
+  .callout{margin-top:24px;background:#FFF7EC;border:1px solid #F1D9B5;border-left:3px solid var(--amber);padding:16px 20px;border-radius:2px;font-size:14.5px;color:var(--amber-deep);display:flex;gap:12px}
+  .callout.warn{background:#FBEEED;border-color:#E7C4C2;border-left-color:var(--red);color:var(--red)}
+  .callout .ic{font-family:'JetBrains Mono';font-weight:700;flex-shrink:0}
+  .callout b{color:var(--ink)}
+  .callout code{font-family:'JetBrains Mono';background:var(--white);padding:1px 6px;border-radius:3px;font-size:13px}
+
+  /* mock browser preview */
+  .browser{margin-top:26px;background:var(--white);border:1px solid var(--paper-line);border-radius:8px;overflow:hidden;box-shadow:0 20px 50px -24px rgba(15,42,67,.4)}
+  .browser .bar{background:var(--paper-line);padding:10px 16px;display:flex;align-items:center;gap:8px}
+  .browser .bar i{width:11px;height:11px;border-radius:50%;background:#C3BBA9;display:inline-block}
+  .browser .bar .url{margin-left:10px;font-family:'JetBrains Mono';font-size:11.5px;color:var(--mut);background:var(--white);padding:4px 12px;border-radius:20px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .browser .screen{padding:30px 28px;background:var(--white)}
+  .browser .screen h4{font-size:20px;font-weight:900;color:var(--ink);margin-bottom:6px}
+  .browser .screen .sub{font-size:13px;color:var(--mut);margin-bottom:20px}
+  .browser .field{display:flex;gap:10px;flex-wrap:wrap}
+  .browser .field input{flex:1;min-width:180px;font-family:'JetBrains Mono';font-size:14px;padding:12px 14px;border:1.5px solid var(--paper-line);border-radius:4px;color:var(--ink);background:var(--paper)}
+  .browser .field button{font-family:'Noto Sans TC';font-weight:700;font-size:14px;background:var(--amber);color:var(--ink);border:none;padding:12px 24px;border-radius:4px;cursor:default}
+  .browser .result{margin-top:20px;border-top:1px dashed var(--paper-line);padding-top:16px}
+  .browser .result .r{padding:10px 0;border-bottom:1px solid var(--paper-line);font-size:13.5px;color:var(--ink-soft)}
+  .browser .result .r b{color:var(--ink)}
+  .browser .result .r:last-child{border:none}
+
+  @media(max-width:720px){.split{grid-template-columns:1fr}.slide{padding:56px 20px}}
+  @media (prefers-reduced-motion:no-preference){
+    .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+    .reveal.in{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="slide ink cover">
+  <div class="inner">
+    <div class="rx mono">℞</div>
+    <span class="bonus">Bonus · 進階加碼 · 非必修</span>
+    <h1>做一個網頁,<br>打字就查文獻</h1>
+    <p class="lead">主線用 config.gs 改關鍵字就夠了。這是給想再往前一步的人:做一個簡單網頁前端,在瀏覽器輸入關鍵字、當場抓 PubMed。</p>
+    <div class="meta">
+      <span class="chip">doGet + HtmlService</span>
+      <span class="chip">index.html</span>
+      <span class="chip hot">google.script.run</span>
+    </div>
+  </div>
+  <div class="pageno">00 / BONUS</div>
+</section>
+
+<!-- 01 為什麼加碼 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">先想清楚 · 值不值得做</div>
+    <h2>前端不是必需,是選配</h2>
+    <p class="lead">電子報是「設定一次、每週自動跑」,關鍵字很少變——本來就不需要前端。但如果你想「當場即時查、常常換關鍵字」,前端就派上用場。</p>
+    <div class="split">
+      <div class="half"><div class="ht">值得做前端</div><ul>
+        <li>使用者是別人,不該碰程式碼</li>
+        <li>需要當場即時查、常換關鍵字</li>
+        <li>想要好看的操作介面當成品</li>
+      </ul></div>
+      <div class="half no"><div class="ht">不必做前端</div><ul>
+        <li>只有你自己在用</li>
+        <li>設定一次、每週自動跑</li>
+        <li>關鍵字幾乎不變</li>
+      </ul></div>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>這一頁的定位:</b>玩票、學原理、當成品 demo。真正的電子報主線,維持 config.gs 就好。</div></div>
+  </div>
+  <div class="pageno">01 / WHY</div>
+</section>
+
+<!-- 02 運作原理 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">運作原理</div>
+    <h2>網頁怎麼跟 GAS 對話</h2>
+    <p class="lead">前端網頁和後端 GAS 之間,靠 google.script.run 這座橋:網頁呼叫後端函式,後端跑完把結果送回網頁。</p>
+    <div class="flow">
+      <div class="node">
+        <div class="dot">1</div>
+        <div><h3>開啟網址</h3><p>藥師打開 Web App 網址,doGet() 回傳 index.html 這個網頁。</p><span class="tag">// doGet(e) → HtmlService</span></div>
+      </div>
+      <div class="node">
+        <div class="dot">2</div>
+        <div><h3>輸入關鍵字</h3><p>在網頁輸入框打關鍵字,按查詢按鈕。</p><span class="tag">// &lt;input&gt; + onclick</span></div>
+      </div>
+      <div class="node">
+        <div class="dot">3</div>
+        <div><h3>呼叫後端</h3><p>google.script.run 把關鍵字送給 GAS 的 searchPubMed()。</p><span class="tag">// google.script.run.doSearch(kw)</span></div>
+      </div>
+      <div class="node tail">
+        <div class="dot">4</div>
+        <div><h3>顯示結果</h3><p>後端抓完文獻,把結果回傳網頁,顯示在畫面上。</p><span class="tag">// withSuccessHandler → render</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">02 / FLOW</div>
+</section>
+
+<!-- 03 成品長這樣 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">成品長這樣</div>
+    <h2>一個輸入框,一顆按鈕</h2>
+    <p class="lead">最小可用版本就這麼簡單:打關鍵字、按查詢、下面列出抓到的文獻。</p>
+    <div class="browser">
+      <div class="bar"><i></i><i></i><i></i><span class="url">script.google.com/macros/s/.../exec</span></div>
+      <div class="screen">
+        <h4>℞ PubMed 文獻快查</h4>
+        <div class="sub">輸入英文關鍵字,即時抓取近期文獻</div>
+        <div class="field">
+          <input type="text" value="anticoagulation elderly" readonly>
+          <button>查詢</button>
+        </div>
+        <div class="result">
+          <div class="r"><b>1.</b> Direct oral anticoagulants in elderly patients...</div>
+          <div class="r"><b>2.</b> Bleeding risk assessment for warfarin therapy...</div>
+          <div class="r"><b>3.</b> Anticoagulation management in atrial fibrillation...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">03 / PREVIEW</div>
+</section>
+
+<!-- 04 後端程式碼 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">可複製 · 後端 · webapp.gs</div>
+    <h2 style="color:#fff">回傳網頁 + 接收關鍵字</h2>
+    <p class="lead">doGet 回傳網頁;doSearch 是給前端呼叫的函式,重用你已經寫好的 searchPubMed。</p>
+    <div class="terminal">
+      <div class="term-bar"><span class="dotb"></span><span class="dotb"></span><span class="dotb"></span><span class="fn">webapp.gs</span><button class="copy-btn" data-target="cw">複製</button></div>
+<pre id="cw"><span class="c">// webapp.gs — 前端加碼用</span>
+
+<span class="c">// ① 開網址時回傳 index.html</span>
+<span class="k">function</span> <span class="k">doGet</span>(e) {
+  <span class="k">return</span> HtmlService
+    .createHtmlOutputFromFile(<span class="s">"index"</span>)
+    .setTitle(<span class="s">"℞ PubMed 文獻快查"</span>);
+}
+
+<span class="c">// ② 給前端呼叫:收關鍵字、抓文獻、回傳標題</span>
+<span class="k">function</span> <span class="k">doSearch</span>(query) {
+  <span class="k">const</span> ids = searchPubMed(query, <span class="s">5</span>);  <span class="c">// 重用 fetch.gs</span>
+  <span class="k">const</span> text = fetchAbstracts(ids);
+  <span class="c">// 簡單抽出前幾行標題回傳(示意)</span>
+  <span class="k">return</span> text.split(<span class="s">"\n"</span>)
+    .filter(<span class="k">function</span>(l){ <span class="k">return</span> l.trim(); })
+    .slice(<span class="s">0</span>, <span class="s">10</span>);
+}</pre>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>重用主線程式碼。</b>doSearch 直接呼叫你在 fetch.gs 寫好的 <code>searchPubMed</code> / <code>fetchAbstracts</code>——前端只是換一個「觸發方式」,核心邏輯不重寫。</div></div>
+  </div>
+  <div class="pageno">04 / BACKEND</div>
+</section>
+
+<!-- 05 前端程式碼 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">可複製 · 前端 · index.html</div>
+    <h2 style="color:#fff">輸入框 + 呼叫後端</h2>
+    <p class="lead">在 GAS 專案新增一個 HTML 檔,命名 index。輸入關鍵字,google.script.run 送給後端。</p>
+    <div class="terminal">
+      <div class="term-bar"><span class="dotb"></span><span class="dotb"></span><span class="dotb"></span><span class="fn">index.html</span><button class="copy-btn" data-target="ci">複製</button></div>
+<pre id="ci"><span class="t">&lt;input</span> id=<span class="s">"kw"</span> value=<span class="s">"anticoagulation elderly"</span><span class="t">&gt;</span>
+<span class="t">&lt;button</span> onclick=<span class="s">"go()"</span><span class="t">&gt;</span>查詢<span class="t">&lt;/button&gt;</span>
+<span class="t">&lt;ul</span> id=<span class="s">"out"</span><span class="t">&gt;&lt;/ul&gt;</span>
+
+<span class="t">&lt;script&gt;</span>
+<span class="k">function</span> <span class="k">go</span>() {
+  <span class="k">var</span> kw = document.getElementById(<span class="s">"kw"</span>).value;
+  document.getElementById(<span class="s">"out"</span>).innerHTML = <span class="s">"查詢中…"</span>;
+
+  google.script.run
+    .withSuccessHandler(render)   <span class="c">// 成功 → 顯示</span>
+    .doSearch(kw);                <span class="c">// 呼叫後端</span>
+}
+
+<span class="k">function</span> <span class="k">render</span>(lines) {
+  <span class="k">var</span> html = lines.map(<span class="k">function</span>(l){
+    <span class="k">return</span> <span class="s">"&lt;li&gt;"</span> + l + <span class="s">"&lt;/li&gt;"</span>;
+  }).join(<span class="s">""</span>);
+  document.getElementById(<span class="s">"out"</span>).innerHTML = html;
+}
+<span class="t">&lt;/script&gt;</span></pre>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>google.script.run 是非同步的。</b>它不會馬上回傳結果,而是等後端跑完,透過 <code>withSuccessHandler</code> 把結果送進 render。這是前端最容易卡住的觀念。</div></div>
+  </div>
+  <div class="pageno">05 / FRONTEND</div>
+</section>
+
+<!-- 06 部署與眉角 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">部署與眉角</div>
+    <h2>三個一定會遇到的關卡</h2>
+    <div class="split">
+      <div class="half no"><div class="ht">部署權限</div><ul>
+        <li>部署為 Web app</li>
+        <li>Execute as: Me(以你身份跑)</li>
+        <li>Who has access: 依對象設定</li>
+      </ul></div>
+      <div class="half no"><div class="ht">關鍵字不會記住</div><ul>
+        <li>網頁打的關鍵字只在當下有效</li>
+        <li>要保存得寫回 Properties</li>
+        <li>否則重整就沒了</li>
+      </ul></div>
+    </div>
+    <div class="callout warn"><span class="ic">!</span><div><b>改了程式碼要「重新部署」。</b>GAS 改完 doGet / index.html 後,要建立新部署(或管理部署更新版本),網址上的內容才會更新——這是最常見的「怎麼改了沒反應」。</div></div>
+  </div>
+  <div class="pageno">06 / DEPLOY</div>
+</section>
+
+<!-- 07 收尾 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">加碼收尾</div>
+    <h2 style="color:#fff">學會了原理,主線照舊</h2>
+    <p class="lead">前端讓你看懂 doGet / HtmlService / google.script.run 怎麼運作。但別忘了:電子報主線用 config.gs 就夠,前端是想玩再玩的加碼。</p>
+    <div class="meta" style="margin-top:38px;display:flex;gap:14px;flex-wrap:wrap">
+      <span class="chip">doGet 回傳網頁</span>
+      <span class="chip hot">google.script.run 橋接</span>
+      <span class="chip">重用 fetch.gs</span>
+      <span class="chip">改碼要重新部署</span>
+    </div>
+    <p style="margin-top:44px;font-family:'JetBrains Mono';color:var(--amber);font-size:14px;letter-spacing:.1em">℞ 工具服務目的,不是為了做而做。</p>
+  </div>
+  <div class="pageno">07 / END</div>
+</section>
+
+<script>
+  const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')})},{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+  document.querySelectorAll('.copy-btn').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var el=document.getElementById(btn.getAttribute('data-target'));
+      if(!el)return;
+      navigator.clipboard.writeText(el.innerText).then(function(){
+        var o=btn.textContent;btn.textContent='已複製 ✓';btn.classList.add('copied');
+        setTimeout(function(){btn.textContent=o;btn.classList.remove('copied');},1600);
+      });
+    });
+  });
+</script>
+</body>
+</html>

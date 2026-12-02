@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe Coding Project Prepare · 整合版</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --ink: #2b2822;
+    --ink-soft: #58534a;
+    --paper: #f0ede6;
+    --paper-warm: #e8e3d8;
+    --panel: #fbfaf6;
+    --line: #d6d0c2;
+    --line-soft: #e2ddd0;
+    /* dual accents */
+    --purple: #6b4a9c;
+    --purple-soft: #ebe4f4;
+    --purple-line: #cdbce4;
+    --yellow: #c68a12;
+    --yellow-soft: #f7edd3;
+    --yellow-line: #e6cf9a;
+    --muted: #7a746a;
+    --code-bg: #2b2822;
+    --code-ink: #e8e3d8;
+    --code-dim: #a49a86;
+    --code-purple: #c3a3ea;
+    --code-yellow: #e8c470;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px 120px; }
+
+  /* series ribbon */
+  .series-ribbon {
+    display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap;
+    padding: 14px 0 0; font-family: 'JetBrains Mono', monospace;
+    font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .series-ribbon .grp { font-weight: 700; color: var(--ink); }
+  .series-ribbon .grp.y { color: var(--yellow); }
+  .series-ribbon .grp.p { color: var(--purple); }
+  .series-ribbon .cur { color: var(--purple); font-weight: 700; background: var(--purple-soft); padding: 2px 7px; border-radius: 4px; }
+  .series-ribbon .cur.y { color: var(--yellow); background: var(--yellow-soft); }
+  .series-ribbon .sep { color: var(--line); }
+  .series-ribbon .div { width: 1px; height: 12px; background: var(--line); margin: 0 4px; }
+
+  header { padding: 30px 0 44px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+    letter-spacing: 0.28em; text-transform: uppercase; font-weight: 700;
+    margin-bottom: 20px; display: inline-block; padding: 5px 12px; border-radius: 5px;
+  }
+  .eyebrow.p { color: var(--purple); background: var(--purple-soft); }
+  .eyebrow.y { color: var(--yellow); background: var(--yellow-soft); }
+  h1 { font-size: clamp(2.1rem, 6vw, 3.3rem); font-weight: 900; line-height: 1.14; letter-spacing: -0.02em; margin-bottom: 20px; }
+  h1 .mp { color: var(--purple); }
+  h1 .my { color: var(--yellow); }
+  .lede { font-size: 1.1rem; color: var(--ink-soft); max-width: 60ch; }
+  .lede strong { color: var(--ink); font-weight: 700; }
+
+  .concept {
+    margin: 40px 0 56px; background: var(--code-bg); color: var(--code-ink);
+    border-radius: 14px; padding: 36px 34px; position: relative; overflow: hidden;
+  }
+  .concept .label {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; letter-spacing: 0.22em;
+    color: var(--code-dim); text-transform: uppercase; margin-bottom: 14px;
+  }
+  .concept p { font-size: 1.28rem; font-weight: 500; line-height: 1.6; }
+  .concept .hlp { color: var(--code-purple); font-weight: 700; }
+  .concept .hly { color: var(--code-yellow); font-weight: 700; }
+
+  section { margin-top: 58px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .sec-num { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; font-weight: 700; color: #fff; padding: 3px 10px; border-radius: 5px; flex-shrink: 0; }
+  .sec-num.p { background: var(--purple); }
+  .sec-num.y { background: var(--yellow); }
+  .sec-head h2 { font-size: 1.5rem; font-weight: 900; letter-spacing: -0.01em; }
+  p.body { margin-bottom: 18px; }
+  p.body strong { font-weight: 700; }
+
+  /* future/past split for LOG concept */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+  .split .half { border-radius: 12px; padding: 22px 24px; border: 1px solid var(--line); background: var(--panel); }
+  .split .half.future { border-top: 4px solid var(--purple); }
+  .split .half.past { border-top: 4px solid var(--yellow); }
+  .split .half .htitle { font-weight: 900; font-size: 1.05rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .split .half.future .htitle { color: var(--purple); }
+  .split .half.past .htitle { color: var(--yellow); }
+  .split .half .arrow { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; letter-spacing: 0.1em; }
+  .split .half p { font-size: 0.94rem; color: var(--ink-soft); }
+
+  /* generic file/code block */
+  .code {
+    background: var(--code-bg); border-radius: 12px; padding: 26px 28px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; line-height: 2;
+    color: var(--code-ink); overflow-x: auto;
+    white-space: pre; -webkit-overflow-scrolling: touch;
+  }
+  .code .cmt { color: var(--code-dim); }
+  .code .p { color: var(--code-purple); font-weight: 700; }
+  .code .y { color: var(--code-yellow); font-weight: 700; }
+  .code .dim2 { color: #6f665a; }
+
+  /* file tree (robust, no ASCII alignment) */
+  .filetree { background: var(--code-bg); border-radius: 12px; padding: 22px 24px; }
+  .filetree .root { font-family: 'JetBrains Mono', monospace; color: var(--code-dim); font-size: 0.95rem; font-weight: 700; margin-bottom: 10px; }
+  .ftrow { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; padding-left: 18px; position: relative; flex-wrap: wrap; }
+  .ftrow::before { content: "├─"; position: absolute; left: 0; color: #5a5347; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+  .ftrow.last::before { content: "└─"; }
+  .ftrow .fn { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.92rem; }
+  .ftrow .fn.p { color: var(--code-purple); }
+  .ftrow .fn.y { color: var(--code-yellow); }
+  .ftrow .fn.d { color: var(--code-dim); }
+  .ftrow .cm { color: #8f8676; font-size: 0.85rem; }
+  .ftrow.gap { padding: 5px 0; }
+  .ftrow.gap::before { content: ""; }
+
+  /* cards */
+  .cards { margin-top: 26px; display: grid; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
+  .card.p { border-left: 4px solid var(--purple); }
+  .card.y { border-left: 4px solid var(--yellow); }
+  .card-top { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; margin-bottom: 9px; }
+  .cname { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 1.02rem; }
+  .card.p .cname { color: var(--purple); }
+  .card.y .cname { color: var(--yellow); }
+  .tag { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 9px; border-radius: 20px; font-weight: 700; }
+  .tag.p { background: var(--purple-soft); color: var(--purple); }
+  .tag.y { background: var(--yellow-soft); color: var(--yellow); }
+  .card .desc { color: var(--ink-soft); font-size: 0.96rem; }
+  .card .desc b { color: var(--ink); font-weight: 700; }
+
+  /* comparison table */
+  .ctable { margin-top: 26px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+  .crow { display: grid; grid-template-columns: 0.9fr 1.1fr 1.1fr; border-bottom: 1px solid var(--line); }
+  .crow:last-child { border-bottom: none; }
+  .crow.head { background: var(--ink); color: var(--paper); font-weight: 700; font-size: 0.82rem; }
+  .ccell { padding: 14px 16px; font-size: 0.92rem; }
+  .ccell + .ccell { border-left: 1px solid var(--line); }
+  .ccell.klabel { font-weight: 700; color: var(--ink); }
+  .crow.head .ccell.pcol { color: var(--code-purple); }
+  .crow.head .ccell.ycol { color: var(--code-yellow); }
+
+  /* prompt blocks */
+  .prompt-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
+  .prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 20px; background: var(--code-bg); color: var(--code-ink); }
+  .prompt-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.96rem; }
+  .prompt-title .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .prompt-title .dot.p { background: var(--code-purple); }
+  .prompt-title .dot.y { background: var(--code-yellow); }
+  .prompt-title .when { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; color: var(--code-dim); font-weight: 400; letter-spacing: 0.05em; }
+  .copy-btn { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; color: #fff; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; transition: opacity 0.18s, transform 0.1s; white-space: nowrap; flex-shrink: 0; }
+  .copy-btn.p { background: var(--purple); }
+  .copy-btn.y { background: var(--yellow); }
+  .copy-btn:hover { opacity: 0.88; }
+  .copy-btn:active { transform: scale(0.95); }
+  .copy-btn.copied { background: #4a7a4a !important; }
+  .prompt-body { padding: 22px 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.86rem; line-height: 1.85; white-space: pre-wrap; color: var(--ink); background: #fdfcf8; }
+
+  /* tip callout */
+  .tip { display: flex; gap: 14px; border-radius: 10px; padding: 17px 20px; margin-top: 22px; font-size: 0.94rem; }
+  .tip.p { background: var(--purple-soft); }
+  .tip.y { background: var(--yellow-soft); }
+  .tip .ic { font-family: 'JetBrains Mono', monospace; font-weight: 700; flex-shrink: 0; }
+  .tip.p .ic { color: var(--purple); }
+  .tip.y .ic { color: var(--yellow); }
+  .tip b { font-weight: 700; }
+
+  /* starter box */
+  .starter { margin-top: 26px; border-radius: 12px; padding: 24px 26px; }
+  .starter.p { background: var(--purple-soft); border: 1px solid var(--purple-line); }
+  .starter.y { background: var(--yellow-soft); border: 1px solid var(--yellow-line); }
+  .starter h3 { font-size: 1.1rem; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .starter .badge { font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; color: #fff; padding: 3px 9px; border-radius: 20px; letter-spacing: 0.1em; }
+  .starter.p .badge { background: var(--purple); }
+  .starter.y .badge { background: var(--yellow); }
+  .starter p { font-size: 0.95rem; color: var(--ink); }
+  .starter code { font-family: 'JetBrains Mono', monospace; background: #fff; padding: 2px 7px; border-radius: 5px; font-size: 0.84rem; font-weight: 700; }
+  .starter.p code { color: var(--purple); }
+  .starter.y code { color: var(--yellow); }
+
+  /* summary one-liner */
+  .oneliner { margin-top: 30px; padding: 26px 28px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 1.08rem; font-weight: 500; line-height: 1.65; }
+  .oneliner .hp { color: var(--code-purple); font-weight: 700; }
+  .oneliner .hy { color: var(--code-yellow); font-weight: 700; }
+
+  footer { margin-top: 76px; padding-top: 26px; border-top: 2px solid var(--ink); font-size: 0.83rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer .brand { font-weight: 700; color: var(--ink); }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px 90px; }
+    header { padding: 20px 0 30px; }
+    h1 { font-size: 2rem; }
+    .lede { font-size: 1.02rem; }
+    .split { grid-template-columns: 1fr; }
+    .crow { grid-template-columns: 1fr; }
+    .ccell + .ccell { border-left: none; border-top: 1px solid var(--line); }
+    .ccell.klabel { background: var(--paper-warm); }
+    .crow.head { display: none; }
+    .concept { padding: 24px 20px; }
+    .concept p { font-size: 1.08rem; }
+    .sec-head h2 { font-size: 1.28rem; }
+
+    /* code + prompt: readable, scroll horizontally instead of shrinking */
+    .code { font-size: 0.82rem; padding: 20px 18px; line-height: 1.9;
+            -webkit-overflow-scrolling: touch; }
+    .prompt-body { font-size: 0.82rem; padding: 18px 18px; line-height: 1.8; }
+
+    /* prompt header: keep title readable, pin copy button neatly on its own row */
+    .prompt-head { flex-wrap: wrap; padding: 12px 16px; }
+    .prompt-title { flex-wrap: wrap; gap: 6px 9px; width: 100%; }
+    .prompt-title .when { flex-basis: 100%; }
+    .copy-btn { width: 100%; padding: 11px; margin-top: 10px; font-size: 0.78rem; }
+
+    .card { padding: 18px 18px; }
+    .starter, .oneliner { padding: 22px 20px; }
+    .tip { padding: 15px 16px; }
+
+    /* file tree: comment drops under filename, stays readable */
+    .filetree { padding: 18px 16px; }
+    .ftrow { flex-direction: column; gap: 2px; padding-left: 20px; }
+    .ftrow .cm { padding-left: 0; font-size: 0.82rem; }
+  }
+
+  /* horizontal-scroll hint for code blocks on touch devices */
+  .code, .prompt-body { scrollbar-width: thin; }
+
+
+  /* integrated edition */
+  .master-nav { margin: 28px 0 42px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .master-nav a { display: block; text-decoration: none; color: var(--ink); font-weight: 800; padding: 12px 14px; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+  .master-nav a:hover { border-color: var(--purple); color: var(--purple); }
+  .lesson { scroll-margin-top: 24px; }
+  .lesson + .lesson { margin-top: 88px; padding-top: 54px; border-top: 4px solid var(--line); }
+  .lesson-label { display: inline-flex; margin-bottom: 18px; padding: 5px 10px; border-radius: 6px; background: var(--ink); color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 800; }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow p">Vibe Coding · Project Prepare</span>
+    <h1>Vibe Coding<br><span class="mp">Project Prepare</span> 整合版</h1>
+    <p class="lede">把課程地圖、資料夾說明書、交班紀錄、版本控制、一鍵初始化整合在同一份 HTML。原本每一節的複製按鈕都可獨立使用。</p>
+  </header>
+
+  <nav class="master-nav" aria-label="整合版章節導覽">
+    <a href="#lesson-v00">兩件事：開一個專案，跑一個專案</a>
+    <a href="#lesson-v03">資料夾，就是給 AI 的說明書</a>
+    <a href="#lesson-v04">交班紀錄：下次從哪裡接下去</a>
+    <a href="#lesson-v05">版本控制：隨時回得去過去</a>
+    <a href="#lesson-v06">一鍵初始化：讓 Agent 一次建好整個專案</a>
+  </nav>
+
+  <article class="lesson" id="lesson-v00">
+    <span class="lesson-label">Vibe Coding 課程地圖</span>
+
+  <div class="series-ribbon">
+    <span class="cur">課程地圖</span>
+    <span class="div"></span>
+    <span class="grp p">開專案</span><span class="sep">·</span><span class="grp y">跑專案</span>
+  </div>
+
+  <header>
+    <span class="eyebrow p">Vibe Coding · 課程地圖</span>
+    <h1>兩件事：<br><span class="mp">開</span>一個專案，<span class="my">跑</span>一個專案</h1>
+    <p class="lede">整套課拆成兩大塊。<strong>「開專案」是專案開始時設定一次的骨架與規則；「跑專案」是專案進行中反覆做的進度與版本。</strong>先把地圖看清楚，再逐節深入。</p>
+  </header>
+
+  <div class="concept">
+    <div class="label">怎麼分兩塊</div>
+    <p>問一句話就分得出來：<br>這件事是<span class="hlp">「專案開始時做一次」</span>，<br>還是<span class="hly">「進行中每次都做」</span>？</p>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">A</span><h2>開專案：骨架與設定</h2></div>
+    <p class="body">專案<strong>開始時設定一次</strong>的東西。四節其實是「一鍵初始化」這個動作的不同面向——最後一節會把前三節一次做完。</p>
+    <div class="cards">
+      <div class="card p"><div class="card-top"><span class="cname">A-1 · 資料夾架構</span><span class="tag p">講義 03</span></div><p class="desc">專案要有哪些<b>檔案</b>：README / SPEC / PROGRESS / AGENT / DECISIONS，加上 src、docs 等資料夾。這是給 AI 的說明書。</p></div>
+      <div class="card p"><div class="card-top"><span class="cname">A-2 · 全域 vs 專案設定</span><span class="tag p">新節</span></div><p class="desc">哪些規則放<b>全域</b>（跟著你，每個專案通用）、哪些放<b>專案</b>（各自寫）。判斷口訣：「換專案還成立嗎？」</p></div>
+      <div class="card y"><div class="card-top"><span class="cname">A-3 · 資安</span><span class="tag y">新節 · 獨立</span></div><p class="desc">鑰匙管理（.env／GAS 指令碼屬性）、套件安全、AI 生的碼漏洞。<b>獨立成節，但屬於「開專案」這一組。</b></p></div>
+      <div class="card p"><div class="card-top"><span class="cname">A-4 · 一鍵初始化</span><span class="tag y">講義 A-4</span></div><p class="desc">讓 Agent 一個指令把 A-1～A-3 全做完：建資料夾、寫規則進 AGENT.md、<b>Git 初始化</b>、設好 .env／.gitignore。含順序陷阱防呆。</p></div>
+    </div>
+    <div class="tip y"><span class="ic">▶</span><div><b>資安在這裡：</b>它有自己獨立的一節（A-3），不跟交班/版本混；但留在「開專案」這一組，因為它和資料夾、設定、初始化是同一個動作的不同面向。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">B</span><h2>跑專案：進度與版本</h2></div>
+    <p class="body">專案<strong>進行中反覆做</strong>的東西。跟「開專案」性質完全不同——一個是設定一次，一個是每次收工、每次存檔都做。</p>
+    <div class="cards">
+      <div class="card p"><div class="card-top"><span class="cname">B-1 · 交班紀錄</span><span class="tag p">講義 04</span></div><p class="desc">往<b>前</b>看：接下來做什麼、卡在哪。一個 PROGRESS.md、一個「收工」關鍵字，下次接得下。</p></div>
+      <div class="card y"><div class="card-top"><span class="cname">B-2 · 版本控制</span><span class="tag y">講義 05</span></div><p class="desc">往<b>後</b>看：回到過去某個版本。AI 代理 Git ＋ 人話版編號清單，回得去。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">✦</span><h2>一眼看懂兩大塊</h2></div>
+    <div class="ctable">
+      <div class="crow head"><div class="ccell">　</div><div class="ccell pcol">開專案</div><div class="ccell ycol">跑專案</div></div>
+      <div class="crow"><div class="ccell klabel">什麼時候做</div><div class="ccell">專案開始時，設定一次</div><div class="ccell">進行中，反覆做</div></div>
+      <div class="crow"><div class="ccell klabel">在做什麼</div><div class="ccell">建骨架、定規則、鎖鑰匙</div><div class="ccell">記進度、存版本</div></div>
+      <div class="crow"><div class="ccell klabel">包含</div><div class="ccell">資料夾、全域設定、資安、初始化</div><div class="ccell">交班紀錄、版本控制</div></div>
+      <div class="crow"><div class="ccell klabel">性質</div><div class="ccell">靜態（建好放著）</div><div class="ccell">動態（一直在動）</div></div>
+    </div>
+  </section>
+
+  <div class="oneliner"><span class="hp">開專案</span>設定一次：資料夾、全域規則、資安、一鍵初始化。<span class="hy">跑專案</span>反覆做：交班接得下、版本回得去。<b>資安獨立一節，歸在「開專案」，和「跑專案」清楚分開。</b></div>
+
+  <footer><span class="brand">Vibe Coding 系列 · 課程地圖</span><span>開專案 · 跑專案</span></footer>
+
+  </article>
+
+  <article class="lesson" id="lesson-v03">
+    <span class="lesson-label">資料夾就是給 AI 的說明書 · Vibe Coding 03</span>
+
+  <div class="series-ribbon">
+    <span class="grp p">開專案</span> <span class="cur">資料夾</span><span class="sep">·</span><span>設定</span><span class="sep">·</span><span>資安</span><span class="sep">·</span><span>初始化</span>
+    <span class="div"></span>
+    <span class="grp y">跑專案</span> <span>交班</span><span class="sep">·</span><span>版本</span>
+  </div>
+
+  <header>
+    <span class="eyebrow p">講義 03 · 專案管理</span>
+    <h1>資料夾，就是<br>給 <span class="mp">AI 的說明書</span></h1>
+    <p class="lede">AI 沒有記憶。每開一個新對話，它就把你們之前講好的一切忘光。<strong>解法不是每次重講一遍——而是把專案的規則、規格、進度寫成固定檔案，讓 AI 一進門先讀，自動接上。</strong></p>
+  </header>
+
+  <div class="concept">
+    <div class="label">核心觀念</div>
+    <p>你的專案資料夾不只是放程式碼的地方。<br>它是一份 <span class="hlp">AI 每次都能重新讀懂</span> 的說明書——<br>寫得好，開新對話 <span class="hly">一句話就能接軌</span>。</p>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">01</span><h2>標準資料夾架構</h2></div>
+    <p class="body"><strong>紫色</strong>是三個一定要有的核心檔，<span style="color:var(--yellow);font-weight:700">黃色</span>是上手後再加的進階檔，灰字是資料夾。</p>
+    <div class="filetree">
+      <div class="root">my-project/</div>
+      <div class="ftrow"><span class="fn p">README.md</span><span class="cm"># 給「人」看：這專案是什麼、怎麼跑</span></div>
+      <div class="ftrow"><span class="fn p">SPEC.md</span><span class="cm"># 規格：要做什麼、輸入輸出、範圍</span></div>
+      <div class="ftrow"><span class="fn p">PROGRESS.md</span><span class="cm"># 進度：做到哪、下一步、待辦</span></div>
+      <div class="ftrow"><span class="fn y">AGENT.md</span><span class="cm"># 給「AI」看：協作規則、慣例、禁忌</span></div>
+      <div class="ftrow"><span class="fn y">DECISIONS.md</span><span class="cm"># 決策紀錄：為什麼這樣選（選填）</span></div>
+      <div class="ftrow gap"></div>
+      <div class="ftrow"><span class="fn d">src/</span><span class="cm"># 原始程式碼</span></div>
+      <div class="ftrow"><span class="fn d">docs/</span><span class="cm"># 補充文件、參考資料</span></div>
+      <div class="ftrow"><span class="fn d">assets/</span><span class="cm"># 圖片、範例檔、素材</span></div>
+      <div class="ftrow last"><span class="fn d">scratch/</span><span class="cm"># 暫時實驗、丟棄用</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">02</span><h2>五個檔案各放什麼</h2></div>
+    <div class="cards">
+      <div class="card p"><div class="card-top"><span class="cname">README.md</span><span class="tag p">核心</span><span class="tag y">給人看</span></div><p class="desc">專案的門面：<b>這是什麼、解決什麼問題、怎麼安裝執行、目前狀態。</b>打開資料夾第一個看的檔，寫給未來的你或新夥伴。</p></div>
+      <div class="card p"><div class="card-top"><span class="cname">SPEC.md</span><span class="tag p">核心</span><span class="tag y">給 AI 判斷</span></div><p class="desc">規格書，用輕量 SDD 精神寫：<b>目標、輸入是什麼、輸出是什麼、要做哪些功能、不做什麼。</b>這是 AI 判斷「該不該這樣寫」的依據——規格越清楚，AI 越不亂長。</p></div>
+      <div class="card p"><div class="card-top"><span class="cname">PROGRESS.md</span><span class="tag p">核心</span><span class="tag y">給 AI 接軌</span></div><p class="desc">專門解決「AI 不知道做到哪」：<b>已完成、進行中、待辦、給下次的備註。</b>每段收工前更新，下次開對話 AI 讀它就知道從哪接。（第 04 講詳談）</p></div>
+      <div class="card y"><div class="card-top"><span class="cname">AGENT.md</span><span class="tag y">進階</span><span class="tag p">給 AI 守規則</span></div><p class="desc">讓「開新對話不用重講」的關鍵檔：<b>用什麼技術、程式風格慣例、禁忌（不自動裝套件、機密別寫死、一次一小步）、怎麼跟你互動。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">DECISIONS.md</span><span class="tag y">進階</span><span class="tag p">給人記憶</span></div><p class="desc">記「為什麼這樣決定」：<b>為什麼選這個做法、而不是那個。</b>避免未來把已想清楚的事又推翻重來。零基礎可先略過。</p></div>
+    </div>
+    <div class="tip p"><span class="ic">▶</span><div><b>零基礎起步版只要三個核心檔</b>：README（是什麼）+ SPEC（要做什麼）+ PROGRESS（做到哪）。AGENT 和 DECISIONS 等上手後再加，別一開始就五個檔嚇到自己。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">03</span><h2>這套架構解決的三個痛點</h2></div>
+    <div class="ctable">
+      <div class="crow head"><div class="ccell">你的痛點</div><div class="ccell pcol">靠哪個檔</div><div class="ccell">怎麼運作</div></div>
+      <div class="crow"><div class="ccell klabel">貼程式碼沒地方放，散在對話裡</div><div class="ccell" style="color:var(--purple);font-weight:700">src/ + 結構</div><div class="ccell">碼有固定的家，不會亂丟</div></div>
+      <div class="crow"><div class="ccell klabel">開新專案又要重跟 AI 講一遍</div><div class="ccell" style="color:var(--purple);font-weight:700">AGENT + SPEC</div><div class="ccell">開場叫 AI 讀這兩個，規則＋規格一次到位</div></div>
+      <div class="crow"><div class="ccell klabel">AI 不知道上次做到哪</div><div class="ccell" style="color:var(--purple);font-weight:700">PROGRESS</div><div class="ccell">開場叫 AI 讀它，自動接上進度</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">04</span><h2>可複製的 Prompt</h2></div>
+    <p class="body">下面每一段都能一鍵複製。<strong>這些就是讓資料夾「活起來」的啟動鑰匙。</strong></p>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot p"></span><span>① 一鍵生出整套資料夾骨架</span><span class="when">開新專案時貼這句</span></div><button class="copy-btn p" data-target="v03-c1">複製</button></div><div class="prompt-body" id="v03-c1">我要開一個新的 vibe coding 專案。請幫我建立這套資料夾說明書，
+每個檔案都給我可以直接填空的範本：
+
+- README.md：這專案是什麼、怎麼跑、目前狀態
+- SPEC.md：目標、輸入、輸出、功能清單、不做什麼
+- PROGRESS.md：已完成 / 進行中 / 待辦 / 給下次的備註
+- AGENT.md：技術、程式風格、禁忌、你該怎麼跟我互動
+
+專案主題是：【在這裡一句話描述你的專案】
+先把四個檔案內容給我，我確認後再開始寫程式碼。</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot p"></span><span>② 開新對話的萬用開場</span><span class="when">每次開新對話貼這句</span></div><button class="copy-btn p" data-target="v03-c2">複製</button></div><div class="prompt-body" id="v03-c2">請先讀這個專案的 AGENT.md、SPEC.md、PROGRESS.md 三個檔案。
+讀完後，用三句話跟我確認：
+1. 這個專案在做什麼
+2. 我們目前的規則與慣例是什麼
+3. 上次進度做到哪、下一步是什麼
+確認無誤後，我們再繼續。先不要動任何程式碼。</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot y"></span><span>③ AGENT.md 內容範本</span><span class="when">貼進 AGENT.md 照著改</span></div><button class="copy-btn y" data-target="v03-c3">複製</button></div><div class="prompt-body" id="v03-c3"># AGENT.md — 給 AI 的協作規則
+
+## 專案背景
+這個專案是【一句話說明】，給【誰】使用。
+
+## 技術與環境
+- 使用的語言 / 工具：【填寫】
+- 執行的地方：【填寫】
+
+## 程式風格慣例
+- 命名：【例如用有意義的英文名】
+- 註解：關鍵步驟要有中文註解
+- 檔案：程式碼放 src/，實驗放 scratch/
+
+## 禁忌（請務必遵守）
+- 不要一次生超過 50 行，分段給我、逐段確認
+- 動手前先說明你要做什麼
+- 機密（金鑰、密碼）用佔位符，絕不寫死在程式碼裡
+- 不要引入我沒同意的外部套件
+
+## 你該怎麼跟我互動
+- 我是初學者，請用白話解釋，少用術語
+- 出錯時，先幫我看錯誤訊息，一次修一個問題</div></div>
+  </section>
+
+  <div class="starter p">
+    <h3><span class="badge">動手做</span>今天就開始</h3>
+    <p>不用一次到位。開一個資料夾，先用 <b>Prompt ①</b> 生出 <code>README</code>、<code>SPEC</code>、<code>PROGRESS</code> 三個核心檔；下次開對話用 <b>Prompt ②</b> 開場。跑順了，再把 <code>AGENT.md</code> 加進來。這就是一套會自己記憶的 vibe coding 專案。</p>
+  </div>
+
+  <footer><span class="brand">Vibe Coding 系列講義 · 03</span><span>資料夾 = 給 AI 的說明書</span></footer>
+
+  </article>
+
+  <article class="lesson" id="lesson-v04">
+    <span class="lesson-label">交班紀錄 · Vibe Coding 04</span>
+
+  <div class="series-ribbon">
+    <span class="grp p">開專案</span> <span>資料夾</span><span class="sep">·</span><span>設定</span><span class="sep">·</span><span>資安</span><span class="sep">·</span><span>初始化</span>
+    <span class="div"></span>
+    <span class="grp y">跑專案</span> <span class="cur y">交班</span><span class="sep">·</span><span>版本</span>
+  </div>
+
+  <header>
+    <span class="eyebrow p">講義 04 · 往前看</span>
+    <h1>交班紀錄：<br>下次<span class="mp">從哪裡接下去</span></h1>
+    <p class="lede">每次收工，腦子裡「做到哪、接下來幹嘛」的記憶就開始流失；換 AI 對話更是直接歸零。<strong>交班紀錄就是把這份記憶寫下來，讓下一個接手的人（你自己、或 AI）不用重新摸索。</strong></p>
+  </header>
+
+  <div class="concept">
+    <div class="label">核心觀念</div>
+    <p>交班紀錄回答一個問題：<span class="hlp">「接下來要做什麼？」</span><br>它是往<span class="hlp">前</span>看的——不管過去，只管<br>「現在卡在哪、下一步是什麼」。</p>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">01</span><h2>它跟「版本控制」不一樣</h2></div>
+    <p class="body">很多人把這兩件事搞混。它們其實是<strong>時間的兩個方向</strong>——交班往前，Git 往後。這一講只管往前那半。</p>
+    <div class="split">
+      <div class="half future"><div class="htitle">→ 交班紀錄<span class="arrow">本講</span></div><p>往<b>前</b>看。回答「接下來做什麼、卡在哪」。是一份行動清單，給下次接手的人看。</p></div>
+      <div class="half past"><div class="htitle">← Git 版本控制</div><p>往<b>後</b>看。回答「想回到過去某個版本」。是一台時光機。留到第 05 講。</p></div>
+    </div>
+    <div class="tip p"><span class="ic">▶</span><div><b>一句話分清楚：</b>交班紀錄讓你「接得下」，Git 讓你「回得去」。這一講先練接得下。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">02</span><h2>一份好交班，講清楚四件事</h2></div>
+    <p class="body">交班不是流水帳。只要這四項寫清楚，下一個接手的人就能無縫接上：</p>
+    <div class="cards">
+      <div class="card p"><div class="card-top"><span class="cname">✅ 做完了什麼</span></div><p class="desc">已完成的段落。<b>重點不是炫耀，是讓接手的人知道「這些不用再碰了」。</b></p></div>
+      <div class="card p"><div class="card-top"><span class="cname">🔨 現在卡在哪</span></div><p class="desc">進行到一半、還沒通的地方。<b>寫清楚卡點，下次才不用從頭重查一次。</b></p></div>
+      <div class="card p"><div class="card-top"><span class="cname">⬜ 下一步是什麼</span></div><p class="desc">還沒開始、但接下來要做的。<b>這是交班最重要的一項——直接告訴接手的人從哪動手。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">📝 踩雷提醒</span></div><p class="desc">「不講會踩坑」的眉角。<b>例如某個做法試過不行、某個值不能改。省下接手的人重踩一次的時間。</b></p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">03</span><h2>PROGRESS.md 長這樣</h2></div>
+    <p class="body">把上面四件事寫成一個固定檔案 <strong>PROGRESS.md</strong>。開新對話時，AI 讀這一個檔就知道全局：</p>
+    <div class="code">
+<span class="p"># PROGRESS.md — 交班紀錄</span>
+
+<span class="p">## ⬜ 接下來要做</span>
+- 接上匯率換算
+- 做每週彙整報告
+
+<span class="p">## 🔨 現在卡在</span>
+- Gemini 有時沒回金額，還在調 prompt
+
+<span class="p">## ✅ 已完成</span>
+- 接上 LINE 圖片接收
+- 發票金額自動解析
+
+<span class="y">## 📝 給下次的提醒</span>
+- <span class="cmt">Gemini 要求回 JSON 時，加「只回 JSON、不要說明」比較穩</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">04</span><h2>用一個關鍵字，讓交班自動發生</h2></div>
+    <p class="body">交班紀錄最大的弱點是——<strong>要靠人記得更新</strong>。忘一次，下次就接到過時資訊。解法：把「更新交班」綁進一個關鍵字，寫進 AGENT.md，讓 AI 自動做。</p>
+    <div class="tip y"><span class="ic">★</span><div>在 AGENT.md 加一條規則：「<b>每當我說『收工』或『交班』，你就自動更新 PROGRESS.md</b>，把已完成、卡住、待辦、提醒整理好，不用我再另外下指令。」這樣「收工」兩個字就變成觸發交班的鉤子。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">05</span><h2>可複製的 Prompt</h2></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot p"></span><span>① 收工／交班（更新進度）</span><span class="when">每次結束前貼這句</span></div><button class="copy-btn p" data-target="v04-c1">複製</button></div><div class="prompt-body" id="v04-c1">收工。請幫我更新 PROGRESS.md：
+
+- 把這次完成的項目移到「✅ 已完成」
+- 還沒做完的寫進「🔨 現在卡在」，註明卡在哪
+- 列出「⬜ 接下來要做」的下一步
+- 在「📝 給下次的提醒」寫一句踩雷提醒
+
+只更新 PROGRESS.md，不要動其他檔案或程式碼。</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot p"></span><span>② 開工／接班（讀進度接上）</span><span class="when">開新對話開場貼這句</span></div><button class="copy-btn p" data-target="v04-c2">複製</button></div><div class="prompt-body" id="v04-c2">請先讀 PROGRESS.md，然後用三句話告訴我：
+1. 目前已完成到哪裡
+2. 現在卡在什麼地方
+3. 接下來第一步該做什麼
+
+確認後，我們就從「接下來第一步」開始。先不要動程式碼。</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot y"></span><span>③ 把「收工＝自動交班」寫進 AGENT.md</span><span class="when">設定一次，之後自動</span></div><button class="copy-btn y" data-target="v04-c3">複製</button></div><div class="prompt-body" id="v04-c3">請在 AGENT.md 加入這條協作規則：
+
+## 交班規則
+每當我說「收工」「交班」或「先到這」，你要自動更新 PROGRESS.md：
+- 已完成的移到「✅ 已完成」
+- 未完成的寫進「🔨 現在卡在」並註明卡點
+- 列出「⬜ 接下來要做」
+- 在「📝 給下次的提醒」補一句眉角
+不用等我另外下指令，聽到關鍵字就做。</div></div>
+  </section>
+
+  <div class="starter p">
+    <h3><span class="badge">動手做</span>養成一個習慣就好</h3>
+    <p>整套交班紀錄能不能運作，關鍵只有一個習慣：<b>收工前說一聲「收工」</b>。用 <b>Prompt ③</b> 設定一次規則，之後每次結束說「收工」，下次開對話說「開工」——你的進度就永遠接得上。</p>
+  </div>
+
+  <div class="oneliner">交班紀錄讓你<span class="hp">往前走接得下</span>：一個 <b>PROGRESS.md</b>、一個「收工」關鍵字，下次接手的人（你或 AI）永遠知道從哪動手。</div>
+
+  <footer><span class="brand">Vibe Coding 系列講義 · 04</span><span>交班紀錄 = 往前看，接得下</span></footer>
+
+  </article>
+
+  <article class="lesson" id="lesson-v05">
+    <span class="lesson-label">版本控制 · Vibe Coding 05</span>
+
+  <div class="series-ribbon">
+    <span class="grp p">開專案</span> <span>資料夾</span><span class="sep">·</span><span>設定</span><span class="sep">·</span><span>資安</span><span class="sep">·</span><span>初始化</span>
+    <span class="div"></span>
+    <span class="grp y">跑專案</span> <span>交班</span><span class="sep">·</span><span class="cur y">版本</span>
+  </div>
+
+  <header>
+    <span class="eyebrow y">講義 05 · 往後看</span>
+    <h1>版本控制：<br>隨時<span class="my">回得去過去</span></h1>
+    <p class="lede">改壞了回不去，是新手最大的恐懼。<strong>Git 就是你的後悔藥——每個版本都留著，隨時能回到之前任何一個好的狀態。而且你連 Git 指令都不用學，交給 AI 就好。</strong></p>
+  </header>
+
+  <div class="concept">
+    <div class="label">核心觀念</div>
+    <p>Git 就像<span class="hly">遊戲存檔</span>：每完成一段就存一個檔，<br>搞砸了隨時讀取回去。差別是——<br>Git 的存檔<span class="hly">全部留著</span>，你能回到任何一次。</p>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">01</span><h2>Git 是什麼：一個比喻就懂</h2></div>
+    <p class="body">別被「版本控制系統」這種詞嚇到。用遊戲存檔來理解，所有術語都掛得上：</p>
+    <div class="ctable">
+      <div class="crow head"><div class="ccell">遊戲存檔的說法</div><div class="ccell ycol">Git 的說法</div><div class="ccell">你要做的事</div></div>
+      <div class="crow"><div class="ccell klabel">存一個檔</div><div class="ccell" style="color:var(--yellow);font-weight:700">commit</div><div class="ccell">把現在的進度存起來，取個名字</div></div>
+      <div class="crow"><div class="ccell klabel">存檔的名字</div><div class="ccell" style="color:var(--yellow);font-weight:700">commit message</div><div class="ccell">寫一句人看得懂的說明</div></div>
+      <div class="crow"><div class="ccell klabel">所有存檔清單</div><div class="ccell" style="color:var(--yellow);font-weight:700">log / history</div><div class="ccell">看你存過哪些檔</div></div>
+      <div class="crow"><div class="ccell klabel">讀取回某個存檔</div><div class="ccell" style="color:var(--yellow);font-weight:700">還原</div><div class="ccell">回到之前某個版本</div></div>
+    </div>
+    <div class="tip y"><span class="ic">▶</span><div><b>一句話定義：</b>Git = 幫專案存檔，而且每個存檔都留著、都能回去。你的後悔藥。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">02</span><h2>新手用 Git 的兩個痛點</h2></div>
+    <p class="body">直接碰 Git，新手會撞上這兩堵牆。先認識它們，下一段的解法才有感：</p>
+    <div class="cards">
+      <div class="card y"><div class="card-top"><span class="cname">痛點 A · 編號像亂碼</span></div><p class="desc">Git 用一串像 <code style="font-family:monospace">a3f9c2e</code> 的編號標示版本，<b>對人完全沒意義</b>，根本不知道哪個是哪個、該回到哪一個。</p></div>
+      <div class="card y"><div class="card-top"><span class="cname">痛點 B · 看不懂改了什麼</span></div><p class="desc">Git 能顯示「改了哪些行」，但那是滿螢幕紅綠符號，<b>看不懂到底做了什麼改變</b>。等於盲目接受 AI 的修改——很危險。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">03</span><h2>小白解法：AI 代理 Git ＋ 人話版清單</h2></div>
+    <p class="body">核心設計：<strong>讓 AI 操作真正的 Git，你只看一份「人話版」的編號清單。</strong>編號亂碼交給機器，你用 1、2、3 就好。這份清單（例如 CHANGELOG.md）長這樣：</p>
+    <div class="code">
+<span class="y"># 版本清單</span>
+
+<span class="y">## 編號 3</span> — 2026/07/03　新增發票金額解析
+狀態：正常運作　<span class="cmt">（Git: a3f9c2e）</span>
+
+<span class="y">## 編號 2</span> — 2026/07/02　接上 LINE 圖片接收
+狀態：正常運作　<span class="cmt">（Git: 7b1e044）</span>
+
+<span class="y">## 編號 1</span> — 2026/07/01　專案初始化
+狀態：正常運作　<span class="cmt">（Git: 3f9c2e1）</span>
+    </div>
+    <div class="tip y"><span class="ic">★</span><div><b>兩個痛點一次解掉：</b>你用好記的 1、2、3（不碰亂碼 hash）；每筆都有白話說明（不啃紅綠 diff）。你的操作變成一句話：「回到編號 2」，AI 查到對應版本去還原。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">04</span><h2>兩種模式：你的 AI 能不能碰檔案</h2></div>
+    <p class="body">後端都是<strong>真正的 Git</strong>，差別只在「最後那一下由誰按」。看你手上的 AI 是哪種：</p>
+    <div class="ctable">
+      <div class="crow head"><div class="ccell">　</div><div class="ccell ycol">全自動模式</div><div class="ccell">半自動模式</div></div>
+      <div class="crow"><div class="ccell klabel">你的 AI</div><div class="ccell">能碰檔案（Claude Code / Cursor）</div><div class="ccell">一般聊天視窗</div></div>
+      <div class="crow"><div class="ccell klabel">AI 做什麼</div><div class="ccell">背後直接跑 Git ＋ 更新清單</div><div class="ccell">給你要貼的一行指令 ＋ 清單內容</div></div>
+      <div class="crow"><div class="ccell klabel">你做什麼</div><div class="ccell">只說「存檔」「回到編號幾」</div><div class="ccell">下指令 ＋ 把那一行貼去執行</div></div>
+    </div>
+    <div class="tip y"><span class="ic">▶</span><div>兩種都不用學 Git 指令、不用讀亂碼和 diff。半自動只是多「貼一行」——那行還是 AI 給的，你貼上去就好。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">05</span><h2>版本控制初始化：先建立第一個存檔點</h2></div>
+    <p class="body">初始化就是告訴 Git：「從現在開始，請幫這個資料夾記錄版本。」第一次做只需要一次，做完後這個專案才真的有「回得去」的能力。</p>
+    <div class="ctable">
+      <div class="crow head"><div class="ccell">步驟</div><div class="ccell ycol">意思</div><div class="ccell">你要說的話</div></div>
+      <div class="crow"><div class="ccell klabel">1 · 開始追蹤</div><div class="ccell">讓 Git 接管這個資料夾</div><div class="ccell">「幫我初始化版本控制」</div></div>
+      <div class="crow"><div class="ccell klabel">2 · 建立清單</div><div class="ccell">準備一份人看得懂的版本清單</div><div class="ccell">「用 CHANGELOG.md 記錄每次存檔」</div></div>
+      <div class="crow"><div class="ccell klabel">3 · 存第一版</div><div class="ccell">把目前狀態存成編號 1</div><div class="ccell">「這版叫：專案初始化」</div></div>
+    </div>
+    <div class="tip y"><span class="ic">★</span><div><b>第一個存檔點很重要：</b>就算後面全部改壞，你至少能回到「剛開始可以動」的狀態。新專案一建立完，就先初始化並存編號 1。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">06</span><h2>三個保命習慣</h2></div>
+    <p class="body">直接碰 Git 就有真風險。這三點務必養成：</p>
+    <div class="cards">
+      <div class="card y"><div class="card-top"><span class="cname">1 · 還原前先問「會失去什麼」</span></div><p class="desc">「回到編號 2」代表放棄編號 2 之後的改動。<b>還原前先叫 AI 確認「會失去哪些東西」，確認了再動手。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">2 · 常存檔、每次改一小塊</span></div><p class="desc">存檔越勤、改動越小，清單越清楚、還原時損失越小。<b>常存檔就是你的安全氣囊。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">3 · 看不懂的改動不要接受</span></div><p class="desc">AI 改完先叫它「用白話說改了什麼、為什麼」。<b>聽懂了再收，別盲目接受。</b></p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">07</span><h2>可複製的 Prompt</h2></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot y"></span><span>① 初始化版本控制</span><span class="when">新專案第一次貼</span></div><button class="copy-btn y" data-target="v05-c1">複製</button></div><div class="prompt-body" id="v05-c1">請幫我初始化這個專案的版本控制。
+
+請做四件事：
+1. 確認目前資料夾是不是一個 Git 專案；如果不是，請初始化 Git
+2. 建立或更新 CHANGELOG.md，作為人話版版本清單
+3. 把目前狀態存成「編號 1」，說明寫「專案初始化」
+4. 回報我這次對應的 Git 版本 hash
+
+（如果你碰不到我的檔案，就把我要貼到終端機的指令，以及 CHANGELOG.md 內容給我。）</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot y"></span><span>② 存檔（存一個能回去的點）</span><span class="when">完成一段就貼</span></div><button class="copy-btn y" data-target="v05-c2">複製</button></div><div class="prompt-body" id="v05-c2">幫我存檔。這次做的是：【一句話說明這次改了什麼】
+
+請做三件事：
+1. 執行 git commit（訊息用上面那句白話說明）
+2. 在 CHANGELOG.md 加一筆，編號接續、附上對應的 Git 版本
+3. 告訴我這次存成了「編號幾」
+
+（如果你碰不到我的檔案，就把要貼的那一行 git 指令和 CHANGELOG 內容給我，我自己貼上去執行。）</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot y"></span><span>③ 還原（回到過去某個編號）</span><span class="when">想回去時貼</span></div><button class="copy-btn y" data-target="v05-c3">複製</button></div><div class="prompt-body" id="v05-c3">我想回到編號【填數字】。
+
+動手前先告訴我：回到這個編號，我會失去哪些後來做的東西？
+我確認沒問題後，你再幫我還原，並更新 CHANGELOG.md 說明這次還原。
+
+（碰不到檔案的話，給我要執行的那一行指令。）</div></div>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot p"></span><span>④ 把「存檔規則」寫進 AGENT.md</span><span class="when">設定一次，之後自動</span></div><button class="copy-btn p" data-target="v05-c4">複製</button></div><div class="prompt-body" id="v05-c4">請在 AGENT.md 加入這條版本控制規則：
+
+## 存檔規則
+每當我說「存檔」：
+- 執行 git commit，訊息用我給的白話說明
+- 在 CHANGELOG.md 加一筆，用連續編號（1、2、3…），
+  每筆附上對應的 Git 版本 hash 和一句說明
+- 回報我這次是「編號幾」
+每當我說「回到編號 X」：
+- 先告訴我會失去什麼，等我確認
+- 確認後才還原，並在 CHANGELOG 記錄這次還原
+若你碰不到我的檔案，就改成給我要貼上執行的指令。</div></div>
+  </section>
+
+  <div class="starter y">
+    <h3><span class="badge">動手做</span>先體驗一次「回得去」</h3>
+    <p>找個小專案：用 <b>Prompt ①</b> 初始化並存第一版（編號 1）→ 改一點東西後用 <b>Prompt ②</b> 再存一次（編號 2）→ 用 <b>Prompt ③</b> 說「回到編號 1」→ 打開檔案，<b>看到內容真的變回去了</b>。這個「回得去」的瞬間，就是版本控制的全部核心。</p>
+  </div>
+
+  <div class="oneliner">Git 讓你<span class="hy">往回走回得去</span>：讓 AI 當 Git 操作員，你只看那份<b>編號清單</b>，永遠不碰亂碼和 diff——你負責「看清單、下決定」就好。</div>
+
+  <footer><span class="brand">Vibe Coding 系列講義 · 05</span><span>版本控制 = 往後看，回得去</span></footer>
+
+  </article>
+
+  <article class="lesson" id="lesson-v06">
+    <span class="lesson-label">一鍵初始化 · Vibe Coding A-4</span>
+
+  <div class="series-ribbon">
+    <span class="grp p">開專案</span> <span>資料夾</span><span class="sep">·</span><span>設定</span><span class="sep">·</span><span>資安</span><span class="sep">·</span><span class="cur">初始化</span>
+    <span class="div"></span>
+    <span class="grp y">跑專案</span> <span>交班</span><span class="sep">·</span><span>版本</span>
+  </div>
+
+  <header>
+    <span class="eyebrow p">講義 A-4 · 開專案的最後一步</span>
+    <h1>一鍵初始化：<br>讓 Agent <span class="mp">一次建好整個專案</span></h1>
+    <p class="lede">前面三節——資料夾、設定、資安——其實是同一個動作的三個面向。<strong>這一節把它們收成一個指令：開一個新專案時，讓 Agent 一次把資料夾建好、規則寫進 AGENT.md、Git 初始化、資安防線架好。你只下一句話。</strong></p>
+  </header>
+
+  <div class="concept">
+    <div class="label">核心觀念</div>
+    <p>「開一個新專案」不該是<span class="hlp">十個手動步驟</span>，<br>而是<span class="hly">一個指令</span>。<br>你負責下令和確認，建置交給 Agent。</p>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">01</span><h2>一次要建好的東西</h2></div>
+    <p class="body">一個完整的初始化，把前三節的成果一次到位：</p>
+    <div class="cards">
+      <div class="card p"><div class="card-top"><span class="cname">① 資料夾骨架</span><span class="tag p">來自 A-1</span></div><p class="desc">README / SPEC / PROGRESS / AGENT，加上 src、docs、assets、scratch。<b>給 AI 的說明書一次備齊。</b></p></div>
+      <div class="card p"><div class="card-top"><span class="cname">② 規則寫進 AGENT.md</span><span class="tag p">來自 A-2</span></div><p class="desc">協作習慣 + 資安鐵律直接寫進去。<b>之後每次開對話 Agent 自動遵守，不用重講。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">③ 資安防線</span><span class="tag y">來自 A-3</span></div><p class="desc">建 .gitignore 擋掉 .env、建 .env.example 假範本。<b>貴重的 key 之後你自己放。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">④ Git 初始化</span><span class="tag y">本節新增</span></div><p class="desc">git init，讓「後悔藥」從第一刻就生效。<b>但順序有陷阱——見下一段。</b></p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">02</span><h2>順序陷阱：防線要先於鑰匙</h2></div>
+    <p class="body">初學者最常踩的不是「忘記 Git」，而是<strong>順序錯了，key 被存進 Git 歷史</strong>。這是初始化最關鍵的一件事：</p>
+    <div class="split">
+      <div class="half past"><div class="htitle">✗ 錯誤順序<span class="arrow">會洩漏</span></div><p>建資料夾 → 填 key 進 .env → git commit → <b>才想到建 .gitignore</b>。此時 key 已進 Git 歷史，刪不掉。</p></div>
+      <div class="half future"><div class="htitle">✓ 正確順序<span class="arrow">安全</span></div><p>建資料夾 → git init → <b>先建 .gitignore 擋掉 .env</b> → 才填 key → 才 commit。防線先架好。</p></div>
+    </div>
+    <div class="tip y"><span class="ic">★</span><div><b>一句口訣：</b>先架防線（.gitignore），再拿貴重東西進門（key）。這個順序內建在下面的指令裡，你照抄就不會錯——不用自己記。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">03</span><h2>可複製指令 · 一般專案版</h2></div>
+    <p class="body">用真正的 <code style="font-family:monospace;background:var(--purple-soft);padding:1px 6px;border-radius:4px;color:var(--purple)">.env</code> 檔管理 key。順序已排好，Git 初始化排在填 key 之前。</p>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot p"></span><span>初始化新專案（一般專案）</span><span class="when">開新專案時貼這句</span></div><button class="copy-btn p" data-target="v06-c1">複製</button></div><div class="prompt-body" id="v06-c1">幫我初始化一個新的 vibe coding 專案，請照這個順序做：
+
+1. 建立專案資料夾
+2. 執行 git init
+3. 建立 .gitignore，至少要包含一行：.env
+4. 建立 .env.example，列出需要的 key，值填假的佔位（例如 your_key_here）
+5. 建立資料夾與檔案：
+   - README.md（這專案是什麼、怎麼跑）
+   - SPEC.md（目標、輸入輸出、功能、範圍）
+   - PROGRESS.md（已完成／進行中／待辦／備註）
+   - AGENT.md（協作規則，見第 6 步）
+   - src/、docs/、assets/、scratch/ 資料夾
+6. 在 AGENT.md 寫進這些規則：
+   - 我是初學者，用繁體中文、白話解釋
+   - 動手前先說明要做什麼
+   - 資安鐵律：API key 一律放 .env，程式碼只讀取、絕不寫死；
+     絕不把真正的 key 寫進程式碼或貼進對話；.env 一定被 .gitignore 擋掉
+   - 裝任何套件前，先說明它是什麼、是否知名，並問我要不要裝
+   - 生完重要的碼，主動幫我做一次資安檢查
+7. 做第一次 git commit 前，先確認沒有 .env 或真正的 key 被加入
+8. 做第一次 git commit
+
+重要：真正的 .env 和 key 由我自己之後手動建立填入，你不要碰。
+如果你碰不到我的檔案，就把每個檔案的內容列給我，我自己建立。</div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num y">04</span><h2>可複製指令 · GAS 版</h2></div>
+    <p class="body">GAS 在雲端、有內建版本記錄，且 key 放<strong>指令碼屬性</strong>——所以<strong>沒有 .env、通常也不用自己 git init</strong>。指令更簡單。</p>
+
+    <div class="prompt-card"><div class="prompt-head"><div class="prompt-title"><span class="dot y"></span><span>初始化新專案（GAS）</span><span class="when">GAS 專案貼這句</span></div><button class="copy-btn y" data-target="v06-c2">複製</button></div><div class="prompt-body" id="v06-c2">幫我規劃一個新的 GAS（Google Apps Script）專案，請做：
+
+1. 列出建議的檔案結構（.gs 檔怎麼分、程式碼怎麼組織）
+2. 幫我準備 README / SPEC / PROGRESS / AGENT 四份說明文件的內容
+3. 在 AGENT.md 寫進這些規則：
+   - 我是初學者，用繁體中文、白話解釋
+   - 這是 GAS 專案，用內建服務 + UrlFetchApp，不要叫我裝 npm 套件
+   - 資安鐵律：API key 一律放「指令碼屬性」(PropertiesService)，
+     程式碼只讀取、絕不寫死；絕不把真正的 key 貼進對話
+   - 生完重要的碼，主動幫我做一次資安檢查
+4. 告訴我怎麼把 key 存進指令碼屬性（步驟）
+
+版本控制：這個專案先用 GAS 內建的版本記錄就好，先不接 Git。
+真正的 key 由我自己存進指令碼屬性，你不要碰。</div></div>
+    <div class="tip p"><span class="ic">▶</span><div><b>兩版差在哪：</b>一般專案要自己 <code style="font-family:monospace">git init</code> + <code style="font-family:monospace">.gitignore</code> + <code style="font-family:monospace">.env</code>；GAS 這些都省了（雲端版本記錄 + 指令碼屬性）。<b>GAS 更適合小白入門，少踩順序陷阱。</b></div></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num p">05</span><h2>建完，這三件你要自己確認</h2></div>
+    <p class="body">不能全丟給 Agent 就不管。這三個是「鑰匙自己放」的底線：</p>
+    <div class="cards">
+      <div class="card y"><div class="card-top"><span class="cname">1 · 真正的 key 你自己放</span></div><p class="desc">Agent 只建假的 .env.example（或告訴你指令碼屬性怎麼設）。<b>真正的 key 你自己填，全程不經過 Agent。</b></p></div>
+      <div class="card y"><div class="card-top"><span class="cname">2 · 驗證 .env 真被擋掉</span></div><p class="desc">一般專案建完，叫 Agent「確認 .env 不會被 Git 記錄」，<b>你親眼看到結果再放心填 key。</b></p></div>
+      <div class="card p"><div class="card-top"><span class="cname">3 · 選對版本（一般 or GAS）</span></div><p class="desc">別把 GAS 專案套用 .env 版指令。<b>GAS 用指令碼屬性、內建版本；一般專案才用 .env + Git。</b></p></div>
+    </div>
+  </section>
+
+  <div class="starter p">
+    <h3><span class="badge">進階</span>把初始化變成你的全域習慣</h3>
+    <p>最省事的終極做法：把上面整套順序寫進你的<b>全域</b> AGENT.md（例如 <code>~/.claude/CLAUDE.md</code>）。之後開新專案只要說「<b>照我的慣例初始化一個新專案</b>」，Agent 就自動照這套建——連指令都不用貼。這就是 A-2 全域設定的精神：建專案的 SOP 也能設一次、通用。</p>
+  </div>
+
+  <div class="oneliner">開專案是<span class="hp">一個指令</span>，不是十個步驟。<b>資料夾、規則、Git、資安一次到位</b>，順序讓 Agent 保證正確——你只負責<span class="hy">下令</span>和<span class="hy">自己放鑰匙</span>。</div>
+
+  <footer><span class="brand">Vibe Coding 系列講義 · A-4</span><span>一鍵初始化 = 開專案的最後一步</span></footer>
+
+  </article>
+</div>
+
+<script>
+  document.querySelectorAll('.copy-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var el = document.getElementById(btn.getAttribute('data-target'));
+      if (!el) { btn.textContent = '找不到內容'; return; }
+      var text = el.innerText;
+      navigator.clipboard.writeText(text).then(function(){
+        var o = btn.textContent; btn.textContent = '已複製 ✓'; btn.classList.add('copied');
+        setTimeout(function(){ btn.textContent = o; btn.classList.remove('copied'); }, 1600);
+      }).catch(function(){
+        var r = document.createRange(); r.selectNode(el);
+        window.getSelection().removeAllRanges(); window.getSelection().addRange(r);
+        try { document.execCommand('copy'); btn.textContent='已複製 ✓'; } catch(e){ btn.textContent='請手動複製'; }
+      });
+    });
+  });
+</script>
+</body>
+</html>

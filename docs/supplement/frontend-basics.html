@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>怎麼設計前端 · 給初學者的講義</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --ink:#0F2A43;
+    --ink-soft:#1D3E5C;
+    --paper:#F5F2EC;
+    --paper-line:#E4DED2;
+    --amber:#E8912D;
+    --amber-deep:#C56E14;
+    --teal:#2E7D74;
+    --red:#B23A38;
+    --white:#FBFAF6;
+    --mut:#5E6B78;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:'Noto Sans TC',sans-serif;background:var(--ink);color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased}
+  code,.mono{font-family:'JetBrains Mono',monospace}
+
+  .slide{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:72px 32px;position:relative;border-bottom:1px solid rgba(255,255,255,.06)}
+  .slide.paper{background:var(--paper)}
+  .slide.ink{background:var(--ink);color:var(--white)}
+  .inner{width:100%;max-width:1000px}
+
+  .slide.paper::before,.slide.paper::after{content:"+";position:absolute;color:var(--paper-line);font-family:'JetBrains Mono';font-size:22px}
+  .slide.paper::before{top:26px;left:26px}
+  .slide.paper::after{bottom:26px;right:26px}
+
+  .eyebrow{font-family:'JetBrains Mono';font-size:12px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:var(--amber-deep);margin-bottom:22px;display:flex;align-items:center;gap:12px}
+  .ink .eyebrow{color:var(--amber)}
+  .eyebrow::before{content:"";width:34px;height:2px;background:currentColor;display:inline-block}
+
+  h1{font-size:clamp(38px,6vw,74px);line-height:1.04;font-weight:900;letter-spacing:-.02em}
+  h2{font-size:clamp(28px,4.2vw,46px);line-height:1.12;font-weight:900;letter-spacing:-.01em;margin-bottom:8px}
+  .lead{font-size:clamp(17px,2vw,21px);color:var(--mut);max-width:680px;margin-top:20px}
+  .ink .lead{color:#B9C6D2}
+
+  .pageno{position:absolute;bottom:28px;left:32px;font-family:'JetBrains Mono';font-size:12px;letter-spacing:.2em;color:var(--mut)}
+  .ink .pageno{color:#6E8296}
+
+  /* cover */
+  .cover h1{color:var(--white)}
+  .cover .kick{font-family:'JetBrains Mono';color:var(--amber);font-size:14px;letter-spacing:.3em;margin-bottom:28px;text-transform:uppercase}
+  .cover .rx{font-size:120px;line-height:1;color:var(--amber);font-family:'JetBrains Mono';font-weight:700;opacity:.9;margin-bottom:10px}
+  .cover .meta{margin-top:44px;display:flex;flex-wrap:wrap;gap:14px}
+  .chip{font-family:'JetBrains Mono';font-size:13px;letter-spacing:.05em;border:1px solid rgba(255,255,255,.25);color:#CFDAE4;padding:8px 16px;border-radius:2px}
+  .chip.hot{border-color:var(--amber);color:var(--amber)}
+
+  /* big statement */
+  .statement{background:var(--ink);color:var(--white);border-radius:6px;padding:40px 38px;margin-top:26px;box-shadow:0 20px 50px -20px rgba(15,42,67,.6)}
+  .statement .q{font-size:clamp(22px,3vw,30px);font-weight:700;line-height:1.5}
+  .statement .q .hl{color:var(--amber)}
+  .statement .q .strike{color:#6E8296;text-decoration:line-through;text-decoration-color:var(--red)}
+
+  /* analogy split */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+  .split .half{background:var(--white);border:1px solid var(--paper-line);padding:26px;border-radius:2px}
+  .split .half.known{border-top:3px solid var(--teal)}
+  .split .half.new{border-top:3px solid var(--amber)}
+  .split .half .ht{font-family:'JetBrains Mono';font-weight:700;font-size:14px;letter-spacing:.05em;margin-bottom:14px}
+  .split .half.known .ht{color:var(--teal)}
+  .split .half.new .ht{color:var(--amber-deep)}
+  .split .half ul{list-style:none}
+  .split .half li{padding:8px 0;font-size:15px;color:var(--ink-soft);border-bottom:1px dashed var(--paper-line);display:flex;gap:10px}
+  .split .half li:last-child{border:none}
+  .split .half li b{color:var(--ink)}
+
+  /* IPO three blocks */
+  .ipo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin-top:28px;align-items:stretch}
+  .ipo .blk{background:var(--white);border:1px solid var(--paper-line);padding:26px 22px;position:relative}
+  .ipo .blk:not(:last-child){border-right:none}
+  .ipo .blk .step{font-family:'JetBrains Mono';font-size:12px;letter-spacing:.15em;color:var(--mut);margin-bottom:8px}
+  .ipo .blk h3{font-size:22px;font-weight:900;margin-bottom:8px}
+  .ipo .blk.in h3{color:var(--amber-deep)}
+  .ipo .blk.proc h3{color:var(--ink)}
+  .ipo .blk.out h3{color:var(--teal)}
+  .ipo .blk p{font-size:14px;color:var(--mut)}
+  .ipo .blk .eg{margin-top:12px;font-family:'JetBrains Mono';font-size:12px;color:var(--ink-soft);background:var(--paper);padding:8px 10px;border-radius:3px;line-height:1.6}
+  .ipo .arrow{display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono';font-size:24px;color:var(--amber);background:var(--paper);border-top:1px solid var(--paper-line);border-bottom:1px solid var(--paper-line)}
+  @media(max-width:720px){.ipo{grid-template-columns:1fr}.ipo .blk{border-right:1px solid var(--paper-line)!important}.ipo .arrow{padding:8px 0;transform:rotate(90deg)}}
+
+  /* wireframe */
+  .wire{margin-top:26px;background:var(--white);border:2px dashed var(--paper-line);border-radius:6px;padding:28px}
+  .wire .wtitle{font-family:'JetBrains Mono';font-size:12px;letter-spacing:.1em;color:var(--mut);margin-bottom:18px;text-transform:uppercase}
+  .wire .wbox{border:2px solid var(--ink-soft);border-radius:4px;padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:12px;background:var(--paper)}
+  .wire .wbox .lbl{font-family:'JetBrains Mono';font-size:12px;font-weight:700;color:var(--ink);background:var(--white);border:1px solid var(--paper-line);padding:3px 9px;border-radius:3px;white-space:nowrap}
+  .wire .wbox .fill{flex:1;height:12px;background:repeating-linear-gradient(90deg,var(--paper-line) 0 8px,transparent 8px 14px);border-radius:2px}
+  .wire .wbtn{display:inline-block;background:var(--amber);color:var(--ink);font-weight:700;font-size:14px;padding:10px 28px;border-radius:4px;font-family:'Noto Sans TC'}
+  .wire .wrow{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .wire .wchk{display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono';font-size:12px;color:var(--ink-soft)}
+  .wire .wchk .cb{width:16px;height:16px;border:2px solid var(--ink-soft);border-radius:3px}
+
+  /* blocks (HTML lego) */
+  .lego{margin-top:26px;display:flex;flex-direction:column;gap:12px}
+  .legorow{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;background:var(--white);border:1px solid var(--paper-line);padding:16px 20px;border-radius:2px}
+  .legorow .tagname{font-family:'JetBrains Mono';font-weight:700;font-size:15px;color:var(--amber-deep);background:var(--paper);padding:6px 12px;border-radius:3px;white-space:nowrap;border:1px solid var(--paper-line)}
+  .legorow .desc{font-size:15px;color:var(--ink-soft)}
+  .legorow .desc b{color:var(--ink)}
+
+  /* terminal */
+  .terminal{background:var(--ink);border-radius:6px;overflow:hidden;margin-top:24px;box-shadow:0 20px 50px -20px rgba(15,42,67,.6)}
+  .term-bar{background:var(--ink-soft);padding:11px 16px;display:flex;gap:8px;align-items:center}
+  .term-bar span{width:11px;height:11px;border-radius:50%;background:#3A5670}
+  .term-bar span:first-child{background:#E8912D}
+  .term-bar .fn{margin-left:12px;font-family:'JetBrains Mono';font-size:12px;color:#8AA0B4;flex:1}
+  .terminal pre{padding:22px;overflow-x:auto;font-family:'JetBrains Mono';font-size:13px;line-height:1.9;color:#CFE0EE;white-space:pre-wrap;word-break:break-word}
+  .terminal .c{color:#6E8296}
+  .terminal .t{color:#E8912D}
+  .terminal .s{color:#7FC5A0}
+  .terminal .txt{color:#CFE0EE}
+
+  /* callout */
+  .callout{margin-top:24px;background:#FFF7EC;border:1px solid #F1D9B5;border-left:3px solid var(--amber);padding:16px 20px;border-radius:2px;font-size:14.5px;color:var(--amber-deep);display:flex;gap:12px}
+  .callout.good{background:#EDF5F3;border-color:#C4DDD7;border-left-color:var(--teal);color:#1F5A52}
+  .callout .ic{font-family:'JetBrains Mono';font-weight:700;flex-shrink:0}
+  .callout b{color:var(--ink)}
+  .callout code{font-family:'JetBrains Mono';background:var(--white);padding:1px 6px;border-radius:3px;font-size:13px}
+
+  /* steps checklist */
+  .steps{margin-top:26px;display:flex;flex-direction:column;gap:2px}
+  .steps .row{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:center;background:var(--white);border:1px solid var(--paper-line);padding:16px 20px}
+  .steps .row .n{font-family:'JetBrains Mono';font-weight:700;color:var(--ink);background:var(--amber);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:15px}
+  .steps .row b{font-weight:700}
+  .steps .row span{color:var(--mut);font-size:14.5px}
+
+  @media(max-width:720px){
+    .split{grid-template-columns:1fr}
+    .slide{padding:56px 20px}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+    .reveal.in{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="slide ink cover">
+  <div class="inner">
+    <div class="rx mono">℞</div>
+    <div class="kick">教學設計 · 怎麼向初學者介紹前端 · 醫院藥師</div>
+    <h1>設計前端,<br>不是寫程式</h1>
+    <p class="lead">給零基礎學員的前端入門。不從 HTML 語法講起,而是從藥師天天做的事切入:填表單、想清楚畫面上有什麼。</p>
+    <div class="meta">
+      <span class="chip">表單類比</span>
+      <span class="chip hot">輸入 → 動作 → 輸出</span>
+      <span class="chip">線框圖</span>
+      <span class="chip">HTML 積木</span>
+    </div>
+  </div>
+  <div class="pageno">00 / COVER</div>
+</section>
+
+<!-- 01 一句話心法 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">先講心法</div>
+    <h2>把一句話講在最前面</h2>
+    <p class="lead">學員最怕聽到「前端」就想到滿螢幕程式碼。開場先把定義扭轉過來,焦慮就少一半。</p>
+    <div class="statement">
+      <p class="q">設計前端,<span class="strike">不是寫程式</span>——<br>是<span class="hl">決定使用者看到什麼、能做什麼</span>。<br>程式只是把你的決定實現出來。</p>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>教學用意:</b>先把「設計」和「寫碼」分開。設計是想清楚要什麼(人人會),寫碼是實現(工具幫忙)。學員負責前者就好。</div></div>
+  </div>
+  <div class="pageno">01 / MINDSET</div>
+</section>
+
+<!-- 02 表單類比 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">切入點一 · 用他們懂的比喻</div>
+    <h2>前端就是一張表單</h2>
+    <p class="lead">藥師天天填表單:醫囑、給藥紀錄、通報單。前端不是新東西——就是一張讓人填、填完按送出的表單。</p>
+    <div class="split">
+      <div class="half known"><div class="ht">他們熟悉的 · 紙本表單</div><ul>
+        <li><b>欄位</b> — 填病人資料的格子</li>
+        <li><b>勾選框</b> — 勾過敏、劑型</li>
+        <li><b>送出</b> — 簽名、送出申請</li>
+        <li><b>結果</b> — 系統跑出建議</li>
+      </ul></div>
+      <div class="half new"><div class="ht">要教的 · 網頁前端</div><ul>
+        <li><b>輸入框</b> — 打 PICO 關鍵字</li>
+        <li><b>勾選框</b> — 勾文獻類型</li>
+        <li><b>按鈕</b> — 按「查詢」</li>
+        <li><b>結果區</b> — 列出抓到的文獻</li>
+      </ul></div>
+    </div>
+    <div class="callout good"><span class="ic">✓</span><div>一對一對應。學員發現「這我早就會了,只是換個地方」,前端就不可怕了。</div></div>
+  </div>
+  <div class="pageno">02 / ANALOGY</div>
+</section>
+
+<!-- 03 三塊 IPO -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">切入點二 · 拆成三塊</div>
+    <h2>任何前端都是這三塊</h2>
+    <p class="lead">教他們用三個問題拆解任何前端。藥師懂「輸入病人資料 → 系統算 → 出劑量」,前端同一個道理。</p>
+    <div class="ipo">
+      <div class="blk in"><div class="step">問題一</div><h3>輸入</h3><p>使用者要給什麼?</p><div class="eg">PICO 四格<br>文獻類型勾選</div></div>
+      <div class="arrow">→</div>
+      <div class="blk proc"><div class="step">問題二</div><h3>動作</h3><p>按下去發生什麼?</p><div class="eg">組出檢索式<br>查 PubMed</div></div>
+      <div class="arrow">→</div>
+      <div class="blk out"><div class="step">問題三</div><h3>輸出</h3><p>結果怎麼呈現?</p><div class="eg">文獻列表<br>顯示在畫面</div></div>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div>這就是 <code>input → process → output</code>。先讓學員對著成品指出「這三塊各在哪」,再換情境讓他們自己拆。</div></div>
+  </div>
+  <div class="pageno">03 / THREE PARTS</div>
+</section>
+
+<!-- 04 先畫再說 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">切入點三 · 先畫再碼</div>
+    <h2>用紙筆畫,不要先打開編輯器</h2>
+    <p class="lead">帶學員做的第一件事不是寫碼,是畫出畫面:哪裡放輸入、哪裡放勾選、按鈕在哪。這叫線框圖(wireframe)。</p>
+    <div class="wire">
+      <div class="wtitle">Wireframe · PICO 查詢畫面草圖</div>
+      <div class="wbox"><span class="lbl">P 病人</span><span class="fill"></span></div>
+      <div class="wbox"><span class="lbl">I 介入</span><span class="fill"></span></div>
+      <div class="wbox"><span class="lbl">C 對照</span><span class="fill"></span></div>
+      <div class="wbox"><span class="lbl">O 結果</span><span class="fill"></span></div>
+      <div class="wrow">
+        <span class="wchk"><span class="cb"></span>Meta-Analysis</span>
+        <span class="wchk"><span class="cb"></span>RCT</span>
+        <span class="wchk"><span class="cb"></span>近 5 年</span>
+      </div>
+      <span class="wbtn">查詢</span>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div>線框圖不用漂亮,方格加標籤就好。<b>重點是先想清楚「畫面上有什麼」</b>,程式只是照著實現。</div></div>
+  </div>
+  <div class="pageno">04 / WIREFRAME</div>
+</section>
+
+<!-- 05 HTML 積木 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">再看程式 · 標籤就是積木</div>
+    <h2>HTML 標籤,一種積木一個功能</h2>
+    <p class="lead">畫完線框圖再看 HTML,學員會發現:每個方格對應一個標籤。標籤不是咒語,是有名字的積木。</p>
+    <div class="lego">
+      <div class="legorow"><span class="tagname">&lt;input&gt;</span><span class="desc"><b>輸入框</b> — 對應線框圖的填字格。PICO 四格就是四個 input。</span></div>
+      <div class="legorow"><span class="tagname">&lt;button&gt;</span><span class="desc"><b>按鈕</b> — 對應「查詢」。按下去觸發動作。</span></div>
+      <div class="legorow"><span class="tagname">&lt;input type=checkbox&gt;</span><span class="desc"><b>勾選框</b> — 對應文獻類型的勾勾。</span></div>
+      <div class="legorow"><span class="tagname">&lt;ul&gt; &lt;li&gt;</span><span class="desc"><b>清單</b> — 對應結果區,一篇文獻一個 li。</span></div>
+    </div>
+    <div class="callout good"><span class="ic">✓</span><div>線框圖的每個框 = 一個標籤。學員不用背語法,只要知道「我要一個輸入框,就用 input」。</div></div>
+  </div>
+  <div class="pageno">05 / HTML LEGO</div>
+</section>
+
+<!-- 06 對照:線框圖變 HTML -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">看一眼 · 線框圖怎麼變 HTML</div>
+    <h2 style="color:#fff">草圖的每個框,變成一行標籤</h2>
+    <p class="lead">不用學員自己寫。給他們看「草圖 → 標籤」的對應,理解就好。真正的碼老師都寫好。</p>
+    <div class="terminal">
+      <div class="term-bar"><span></span><span></span><span></span><span class="fn">index.html(對照用)</span></div>
+<pre><span class="c">&lt;!-- P 病人:一個輸入框 --&gt;</span>
+<span class="t">&lt;input</span> placeholder=<span class="s">"P 病人:elderly, aged"</span><span class="t">&gt;</span>
+
+<span class="c">&lt;!-- 文獻類型:兩個勾選框 --&gt;</span>
+<span class="t">&lt;input</span> type=<span class="s">"checkbox"</span><span class="t">&gt;</span> <span class="txt">Meta-Analysis</span>
+<span class="t">&lt;input</span> type=<span class="s">"checkbox"</span><span class="t">&gt;</span> <span class="txt">RCT</span>
+
+<span class="c">&lt;!-- 查詢按鈕 --&gt;</span>
+<span class="t">&lt;button&gt;</span><span class="txt">查詢</span><span class="t">&lt;/button&gt;</span>
+
+<span class="c">&lt;!-- 結果區:一個空清單,之後填文獻 --&gt;</span>
+<span class="t">&lt;ul</span> id=<span class="s">"result"</span><span class="t">&gt;&lt;/ul&gt;</span></pre>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div>對照著看:草圖畫了 4 個填字框 + 勾選 + 按鈕 + 結果區,HTML 就是同樣這幾塊,一塊一個標籤。<b>沒有多餘的東西。</b></div></div>
+  </div>
+  <div class="pageno">06 / MAPPING</div>
+</section>
+
+<!-- 07 改一個字 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">動手 · 最小的成就感</div>
+    <h2>讓他們改一個字就好</h2>
+    <p class="lead">第一次動手,不要叫他們從零寫。給現成的碼,只改一個地方——改按鈕文字、改預設關鍵字。看到畫面真的變了,信心就來了。</p>
+    <div class="split">
+      <div class="half new"><div class="ht">改之前</div><ul>
+        <li><code style="font-family:monospace;background:var(--paper);padding:2px 6px;border-radius:3px">&lt;button&gt;查詢&lt;/button&gt;</code></li>
+      </ul></div>
+      <div class="half known"><div class="ht">改之後(學員改的)</div><ul>
+        <li><code style="font-family:monospace;background:var(--paper);padding:2px 6px;border-radius:3px">&lt;button&gt;開始找文獻&lt;/button&gt;</code></li>
+      </ul></div>
+    </div>
+    <div class="callout good"><span class="ic">✓</span><div><b>成就感是最好的老師。</b>改一個字、重新整理、畫面變了——「原來我也能改網頁」。從這裡才慢慢加深。</div></div>
+  </div>
+  <div class="pageno">07 / TRY IT</div>
+</section>
+
+<!-- 08 教學順序總表 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">教學順序 · 從有感到抽象</div>
+    <h2>五步驟,別跳步</h2>
+    <div class="steps">
+      <div class="row"><div class="n">1</div><div><b>先看成品</b> — <span>給一個能點的成品,先體驗再拆解。別從語法開始。</span></div></div>
+      <div class="row"><div class="n">2</div><div><b>拆成三塊</b> — <span>帶他們指出這成品的輸入 / 動作 / 輸出各在哪。</span></div></div>
+      <div class="row"><div class="n">3</div><div><b>畫線框圖</b> — <span>換一個新情境,讓他們自己用紙筆畫,不寫碼。</span></div></div>
+      <div class="row"><div class="n">4</div><div><b>看 HTML 積木</b> — <span>才給看標籤,強調「一個框一個標籤」的對應。</span></div></div>
+      <div class="row"><div class="n">5</div><div><b>改一個字</b> — <span>改現成碼的一個地方,體驗「改前端」的成就感。</span></div></div>
+    </div>
+  </div>
+  <div class="pageno">08 / SEQUENCE</div>
+</section>
+
+<!-- 09 收尾 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">收尾 · 給老師的提醒</div>
+    <h2 style="color:#fff">先降低恐懼,再談語法</h2>
+    <p class="lead">零基礎學前端,最大的障礙不是難,是怕。用表單類比拆掉恐懼、用三塊拆解結構、用線框圖先想清楚,語法自然就水到渠成。</p>
+    <div class="meta" style="margin-top:38px;display:flex;gap:14px;flex-wrap:wrap">
+      <span class="chip hot">設計 ≠ 寫碼</span>
+      <span class="chip">前端 = 表單</span>
+      <span class="chip">輸入 / 動作 / 輸出</span>
+      <span class="chip">先畫再碼</span>
+    </div>
+    <p style="margin-top:44px;font-family:'JetBrains Mono';color:var(--amber);font-size:14px;letter-spacing:.1em">℞ 教工具前,先教他們不怕工具。</p>
+  </div>
+  <div class="pageno">09 / END</div>
+</section>
+
+<script>
+  const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')})},{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>

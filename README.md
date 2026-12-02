@@ -19,6 +19,10 @@
 
 網頁版可直接開：[課前準備](https://lcctaiwan.github.io/household-platform/preclass/)、[上午簡報](https://lcctaiwan.github.io/household-platform/morning/slides.html)、[Web App 教具預覽](https://lcctaiwan.github.io/household-platform/morning/webapp/preview/index.html)。
 
+### 補充教材（選讀）
+
+之前 GAS 課程的 HTML 講義，放在 `docs/supplement/`，網頁版入口在[介紹頁的補充教材區](https://lcctaiwan.github.io/household-platform/#supplement)：課前延伸（Vibe Coding 專案準備）、上午複習（前端設計、網頁查文獻）、課後延伸（PubMed 電子報、LINE Bot 申請、金句收藏助手）。內容依當時課程撰寫，做法不同處以本課程為準。
+
 ## 功能
 
 - 物品與效期批次：同一商品的不同效期、位置分開記錄

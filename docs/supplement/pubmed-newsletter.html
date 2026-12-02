@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PubMed 電子報自動化 · 講義</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --ink:#0F2A43;
+    --ink-soft:#1D3E5C;
+    --paper:#F5F2EC;
+    --paper-line:#E4DED2;
+    --amber:#E8912D;
+    --amber-deep:#C56E14;
+    --teal:#2E7D74;
+    --red:#B23A38;
+    --white:#FBFAF6;
+    --mut:#5E6B78;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:'Noto Sans TC',sans-serif;background:var(--ink);color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased}
+  code,.mono{font-family:'JetBrains Mono',monospace}
+
+  .slide{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:72px 32px;position:relative;border-bottom:1px solid rgba(255,255,255,.06)}
+  .slide.paper{background:var(--paper)}
+  .slide.ink{background:var(--ink);color:var(--white)}
+  .inner{width:100%;max-width:1000px}
+
+  .slide.paper::before,.slide.paper::after{content:"+";position:absolute;color:var(--paper-line);font-family:'JetBrains Mono';font-size:22px}
+  .slide.paper::before{top:26px;left:26px}
+  .slide.paper::after{bottom:26px;right:26px}
+
+  .eyebrow{font-family:'JetBrains Mono';font-size:12px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:var(--amber-deep);margin-bottom:22px;display:flex;align-items:center;gap:12px}
+  .ink .eyebrow{color:var(--amber)}
+  .eyebrow::before{content:"";width:34px;height:2px;background:currentColor;display:inline-block}
+
+  h1{font-size:clamp(38px,6vw,74px);line-height:1.04;font-weight:900;letter-spacing:-.02em}
+  h2{font-size:clamp(28px,4.2vw,46px);line-height:1.12;font-weight:900;letter-spacing:-.01em;margin-bottom:8px}
+  .lead{font-size:clamp(17px,2vw,21px);color:var(--mut);max-width:660px;margin-top:20px}
+  .ink .lead{color:#B9C6D2}
+
+  .pageno{position:absolute;bottom:28px;left:32px;font-family:'JetBrains Mono';font-size:12px;letter-spacing:.2em;color:var(--mut)}
+  .ink .pageno{color:#6E8296}
+
+  /* cover */
+  .cover h1{color:var(--white)}
+  .cover .kick{font-family:'JetBrains Mono';color:var(--amber);font-size:14px;letter-spacing:.3em;margin-bottom:28px;text-transform:uppercase}
+  .cover .rx{font-size:120px;line-height:1;color:var(--amber);font-family:'JetBrains Mono';font-weight:700;opacity:.9;margin-bottom:10px}
+  .cover .meta{margin-top:44px;display:flex;flex-wrap:wrap;gap:14px}
+  .chip{font-family:'JetBrains Mono';font-size:13px;letter-spacing:.05em;border:1px solid rgba(255,255,255,.25);color:#CFDAE4;padding:8px 16px;border-radius:2px}
+  .chip.hot{border-color:var(--amber);color:var(--amber)}
+
+  /* flow */
+  .flow{display:flex;flex-direction:column;gap:0;margin-top:14px}
+  .node{display:grid;grid-template-columns:56px 1fr;gap:20px;align-items:start;padding:18px 0;position:relative}
+  .node:not(:last-child)::after{content:"";position:absolute;left:27px;top:56px;bottom:-18px;width:2px;background:repeating-linear-gradient(var(--paper-line) 0 5px,transparent 5px 10px)}
+  .dot{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-family:'JetBrains Mono';font-weight:700;font-size:20px;background:var(--ink);color:var(--amber);z-index:1}
+  .node.tail .dot{background:var(--amber);color:var(--ink)}
+  .node h3{font-size:20px;font-weight:700;margin-bottom:2px}
+  .node p{color:var(--mut);font-size:15px}
+  .node .tag{font-family:'JetBrains Mono';font-size:12px;color:var(--teal);letter-spacing:.05em}
+
+  /* table */
+  table{width:100%;border-collapse:collapse;margin-top:26px;background:var(--white);border:1px solid var(--paper-line)}
+  th,td{text-align:left;padding:16px 18px;border-bottom:1px solid var(--paper-line);vertical-align:top}
+  th{background:var(--ink);color:var(--white);font-family:'JetBrains Mono';font-size:12px;letter-spacing:.15em;text-transform:uppercase;font-weight:500}
+  td.k{font-family:'JetBrains Mono';font-weight:700;color:var(--amber-deep);white-space:nowrap;width:150px}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#EFEBE1}
+
+  /* cards */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:30px}
+  .card{background:var(--white);border:1px solid var(--paper-line);border-top:3px solid var(--amber);padding:24px;border-radius:2px}
+  .card.warn{border-top-color:var(--red)}
+  .card.ok{border-top-color:var(--teal)}
+  .card .num{font-family:'JetBrains Mono';font-size:12px;color:var(--mut);letter-spacing:.2em}
+  .card h4{font-size:17px;margin:8px 0 8px;font-weight:700;font-family:'JetBrains Mono'}
+  .card p{font-size:14.5px;color:var(--mut)}
+
+  /* file tree */
+  .filetree{background:var(--ink);border-radius:6px;padding:26px 28px;margin-top:26px;box-shadow:0 20px 50px -20px rgba(15,42,67,.6)}
+  .filetree .root{font-family:'JetBrains Mono';color:#8AA0B4;font-size:15px;font-weight:700;margin-bottom:12px}
+  .ftrow{display:flex;align-items:baseline;gap:12px;padding:6px 0;padding-left:20px;position:relative;flex-wrap:wrap}
+  .ftrow::before{content:"├─";position:absolute;left:0;color:#3A5670;font-family:'JetBrains Mono';font-size:14px}
+  .ftrow.last::before{content:"└─"}
+  .ftrow .fn{font-family:'JetBrains Mono';font-weight:700;font-size:14.5px;color:var(--amber)}
+  .ftrow .fn.set{color:#7FC5A0}
+  .ftrow .fn.doc{color:#8AA0B4}
+  .ftrow .cm{color:#6E8296;font-size:13.5px;font-family:'JetBrains Mono'}
+  .ftrow.gap{padding:4px 0}
+  .ftrow.gap::before{content:""}
+
+  /* terminal */
+  .terminal{background:var(--ink);border-radius:6px;overflow:hidden;margin-top:24px;box-shadow:0 20px 50px -20px rgba(15,42,67,.6)}
+  .term-bar{background:var(--ink-soft);padding:11px 16px;display:flex;gap:8px;align-items:center}
+  .term-bar span{width:11px;height:11px;border-radius:50%;background:#3A5670}
+  .term-bar span:first-child{background:#E8912D}
+  .term-bar .fn{margin-left:12px;font-family:'JetBrains Mono';font-size:12px;color:#8AA0B4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  .copy-btn{font-family:'JetBrains Mono';font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink);background:var(--amber);border:none;padding:6px 13px;border-radius:3px;cursor:pointer;transition:opacity .18s,transform .1s;white-space:nowrap}
+  .copy-btn:hover{opacity:.88}
+  .copy-btn:active{transform:scale(.95)}
+  .copy-btn.copied{background:var(--teal);color:#fff}
+  .terminal pre{padding:22px;overflow-x:auto;font-family:'JetBrains Mono';font-size:13px;line-height:1.85;color:#CFE0EE;white-space:pre-wrap;word-break:break-word}
+  .terminal .c{color:#6E8296}
+  .terminal .k{color:#E8912D}
+  .terminal .s{color:#7FC5A0}
+
+  /* split */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+  .split .half{background:var(--white);border:1px solid var(--paper-line);padding:24px;border-radius:2px;border-top:3px solid var(--amber)}
+  .split .half.b{border-top-color:var(--teal)}
+  .split .half .ht{font-family:'JetBrains Mono';font-weight:700;font-size:16px;color:var(--amber-deep);margin-bottom:6px;display:flex;gap:10px;align-items:baseline}
+  .split .half.b .ht{color:var(--teal)}
+  .split .half .ar{font-size:12px;letter-spacing:.05em;color:var(--mut)}
+  .split .half p{font-size:14.5px;color:var(--mut)}
+
+  /* callout */
+  .callout{margin-top:24px;background:#FFF7EC;border:1px solid #F1D9B5;border-left:3px solid var(--amber);padding:16px 20px;border-radius:2px;font-size:14.5px;color:var(--amber-deep);display:flex;gap:12px}
+  .callout.warn{background:#FBEEED;border-color:#E7C4C2;border-left-color:var(--red);color:var(--red)}
+  .callout .ic{font-family:'JetBrains Mono';font-weight:700;flex-shrink:0}
+  .callout b{color:var(--ink)}
+  .callout code{font-family:'JetBrains Mono';background:var(--white);padding:1px 6px;border-radius:3px;font-size:13px}
+
+  /* checklist */
+  .clist{margin-top:26px;display:flex;flex-direction:column;gap:2px}
+  .clist .row{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:center;background:var(--white);border:1px solid var(--paper-line);padding:16px 20px}
+  .clist .row .mk{font-family:'JetBrains Mono';font-weight:700;color:var(--teal);font-size:18px;text-align:center}
+  .clist .row b{font-weight:700}
+  .clist .row span{color:var(--mut);font-size:14.5px}
+
+  @media(max-width:720px){
+    .split{grid-template-columns:1fr}
+    .slide{padding:56px 20px}
+    td.k{width:auto}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}
+    .reveal.in{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<div style="background:#fff3cd;border:1px solid #f0ad4e;color:#664d03;padding:12px 16px;margin:0;font-family:system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;">
+  ⚠️ <strong>歷史素材（Phase C 前凍結）</strong> — 現行操作見 <code>docs/tutor-training-phase-a.md</code> 與 <code>docs/tutor-training-phase-b.md</code>。本檔僅保留作為早期版本與來源參考。
+</div>
+
+<!-- COVER -->
+<section class="slide ink cover">
+  <div class="inner">
+    <div class="rx mono">℞</div>
+    <div class="kick">時段一 · PubMed 電子報自動化 · 醫院藥師 · 零基礎</div>
+    <h1>讓機器人讀文獻,<br>自動出電子報</h1>
+    <p class="lead">定時抓 PubMed 近期文獻,交給 AI 翻成中文,組成一封電子報。你只設定一次,它每週自己跑——全程免開電腦。</p>
+    <div class="meta">
+      <span class="chip">PubMed E-utilities</span>
+      <span class="chip">Google Apps Script</span>
+      <span class="chip hot">Groq 翻譯</span>
+      <span class="chip">可複製程式碼</span>
+    </div>
+  </div>
+  <div class="pageno">00 / COVER</div>
+</section>
+
+<!-- 01 資料流 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">整體流程</div>
+    <h2>四步驟,一條線串起來</h2>
+    <p class="lead">GAS 是住在雲端的排程器,也是把三件事黏起來的膠水:查文獻、翻譯、發報。每段都能單獨執行、單獨檢查。</p>
+    <div class="flow">
+      <div class="node">
+        <div class="dot">1</div>
+        <div><h3>定時觸發</h3><p>時間觸發器每週自動喚醒一次,設定一次之後不用動手。</p><span class="tag">// time-driven trigger</span></div>
+      </div>
+      <div class="node">
+        <div class="dot">2</div>
+        <div><h3>抓 PubMed</h3><p>用關鍵字查近期文獻,取回標題與摘要。</p><span class="tag">// E-utilities: esearch → efetch</span></div>
+      </div>
+      <div class="node">
+        <div class="dot">3</div>
+        <div><h3>AI 翻譯</h3><p>把英文摘要餵給 Groq,回傳專業中文。</p><span class="tag">// prompt: 醫藥翻譯 · 術語保留英文</span></div>
+      </div>
+      <div class="node tail">
+        <div class="dot">4</div>
+        <div><h3>組電子報</h3><p>整理成可讀的電子報,存進 Drive,或交給 LineBot 推播。</p><span class="tag">// output: 存 Drive</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">01 / FLOW</div>
+</section>
+
+<!-- 02 翻譯選型 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">翻譯引擎</div>
+    <h2>教學主軸建議用 Groq</h2>
+    <p class="lead">零基礎、又要批次翻多篇摘要,速度與申請門檻是關鍵。實際額度與模型以官網為準,課前先確認。</p>
+    <table>
+      <thead><tr><th>　</th><th>Groq · 主軸</th><th>Gemini · 備選</th></tr></thead>
+      <tbody>
+        <tr><td class="k">免費額度</td><td>大方,適合批次翻多篇</td><td>有,條款/區域限制較多</td></tr>
+        <tr><td class="k">速度</td><td>非常快,現場體驗順</td><td>中等</td></tr>
+        <tr><td class="k">申請門檻</td><td>拿 API key 即用</td><td>需 Google Cloud 專案</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><span class="ic">▶</span><div><b>現場主軸用 Groq。</b>Gemini 當備選或課後延伸,尤其你已有 GCP 環境時。</div></div>
+  </div>
+  <div class="pageno">02 / STACK</div>
+</section>
+
+<!-- 03 專案資料夾 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">本地端 · 專案資料夾精神</div>
+    <h2>一個檔案,做一件事</h2>
+    <p class="lead">不要把整支程式塞在一個檔裡。抓取、翻譯、組報各自一個 .gs 檔,設定與說明另外放。哪段壞了、要改哪段,一眼就知道去哪找。</p>
+    <div class="filetree">
+      <div class="root">pubmed-newsletter/ (GAS 專案)</div>
+      <div class="ftrow"><span class="fn">fetch.gs</span><span class="cm"># 抓 PubMed:查文獻、取標題摘要</span></div>
+      <div class="ftrow"><span class="fn">translate.gs</span><span class="cm"># AI 翻譯:呼叫 Groq</span></div>
+      <div class="ftrow"><span class="fn">compose.gs</span><span class="cm"># 組電子報:排版、存 Drive</span></div>
+      <div class="ftrow"><span class="fn set">config.gs</span><span class="cm"># 唯一要改:關鍵字、篇數</span></div>
+      <div class="ftrow"><span class="fn set">main.gs</span><span class="cm"># 總指揮:串起來、設觸發器</span></div>
+      <div class="ftrow gap"></div>
+      <div class="ftrow last"><span class="fn doc">README.md</span><span class="cm"># 給人看:怎麼跑、目前狀態</span></div>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>金鑰不進任何檔案。</b>Groq API key 存在 GAS 的指令碼屬性(Script Properties),程式用 <code>PropertiesService</code> 讀。分享程式碼時不外洩。</div></div>
+  </div>
+  <div class="pageno">03 / STRUCTURE</div>
+</section>
+
+<!-- 04 檔案職責 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">每支檔案的職責</div>
+    <h2>會變的設定,和不會變的邏輯,分開</h2>
+    <div class="grid">
+      <div class="card"><div class="num">CORE</div><h4>fetch.gs</h4><p>只管抓文獻。輸入關鍵字,輸出一包文獻。不碰翻譯、不碰排版。</p></div>
+      <div class="card"><div class="num">CORE</div><h4>translate.gs</h4><p>只管翻譯。輸入英文,輸出中文。翻得不好只改這個檔的 prompt。</p></div>
+      <div class="card"><div class="num">CORE</div><h4>compose.gs</h4><p>只管排版與存檔。組成電子報格式、存進 Drive。想改版面只動這裡。</p></div>
+      <div class="card ok"><div class="num">CONFIG</div><h4>config.gs</h4><p>唯一給學員改的檔。放關鍵字、抓幾篇這類會變的參數,不用碰邏輯。</p></div>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div>這就是專案資料夾的精神:<b>一個檔做一件事</b>,把「會變的設定」和「不會變的邏輯」清楚分開。</div></div>
+  </div>
+  <div class="pageno">04 / ROLES</div>
+</section>
+
+<!-- 05 抓 PubMed -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">實作 · 抓 PubMed</div>
+    <h2>先查 ID,再取內容</h2>
+    <p class="lead">PubMed 的 E-utilities API 免費,兩步驟:先用關鍵字查出文獻 ID,再用 ID 換回標題與摘要。</p>
+    <div class="split">
+      <div class="half"><div class="ht">① esearch <span class="ar">→ 找 ID</span></div><p>丟關鍵字進去,回傳一串符合的文獻 ID。就像圖書館的檢索卡。</p></div>
+      <div class="half b"><div class="ht">② efetch <span class="ar">→ 取內容</span></div><p>拿那串 ID 去換回真正的標題、摘要。就像憑卡把書借出來。</p></div>
+    </div>
+  </div>
+  <div class="pageno">05 / FETCH</div>
+</section>
+
+<!-- 06 fetch 程式碼 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">可複製 · fetch.gs</div>
+    <h2 style="color:#fff">抓文獻,回傳一包資料</h2>
+    <p class="lead">貼進 GAS,關鍵字改成你的專科即可。</p>
+    <div class="terminal">
+      <div class="term-bar"><span></span><span></span><span></span><span class="fn">fetch.gs</span><button class="copy-btn" data-target="cf">複製</button></div>
+<pre id="cf"><span class="c">// fetch.gs — 抓 PubMed 文獻</span>
+<span class="k">const</span> EUTILS =
+  <span class="s">"https://eutils.ncbi.nlm.nih.gov/entrez/eutils"</span>;
+
+<span class="c">// ① 用關鍵字查出文獻 ID</span>
+<span class="k">function</span> <span class="k">searchPubMed</span>(query, maxHits) {
+  <span class="k">const</span> url = EUTILS + <span class="s">"/esearch.fcgi?db=pubmed"</span>
+    + <span class="s">"&retmode=json&sort=date"</span>
+    + <span class="s">"&retmax="</span> + maxHits
+    + <span class="s">"&term="</span> + encodeURIComponent(query);
+  <span class="k">const</span> res = UrlFetchApp.fetch(url);
+  <span class="k">return</span> JSON.parse(res).esearchresult.idlist;
+}
+
+<span class="c">// ② 用 ID 換回標題與摘要</span>
+<span class="k">function</span> <span class="k">fetchAbstracts</span>(ids) {
+  <span class="k">if</span> (!ids.length) <span class="k">return</span> <span class="s">""</span>;
+  Utilities.sleep(<span class="s">400</span>);   <span class="c">// 禮貌延遲,避免被擋</span>
+  <span class="k">const</span> url = EUTILS + <span class="s">"/efetch.fcgi?db=pubmed"</span>
+    + <span class="s">"&rettype=abstract&retmode=text"</span>
+    + <span class="s">"&id="</span> + ids.join(<span class="s">","</span>);
+  <span class="k">return</span> UrlFetchApp.fetch(url).getContentText();
+}</pre>
+    </div>
+    <div class="callout warn"><span class="ic">!</span><div><b>PubMed 有頻率限制。</b>無金鑰約每秒 3 次,所以加了 <code>Utilities.sleep(400)</code>。批次抓很多篇可申請免費 NCBI API key 提高額度。</div></div>
+  </div>
+  <div class="pageno">06 / fetch.gs</div>
+</section>
+
+<!-- 07 translate 程式碼 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">可複製 · translate.gs</div>
+    <h2 style="color:#fff">把摘要翻成中文</h2>
+    <p class="lead">關鍵在 prompt:講清楚「你是醫藥翻譯、術語保留英文」,品質才穩。金鑰用指令碼屬性存,不寫死。</p>
+    <div class="terminal">
+      <div class="term-bar"><span></span><span></span><span></span><span class="fn">translate.gs</span><button class="copy-btn" data-target="ct">複製</button></div>
+<pre id="ct"><span class="c">// translate.gs — 用 Groq 把英文翻成中文</span>
+<span class="k">function</span> <span class="k">props</span>(k){
+  <span class="k">return</span> PropertiesService
+    .getScriptProperties().getProperty(k);
+}
+
+<span class="k">function</span> <span class="k">translate</span>(text) {
+  <span class="k">const</span> prompt =
+    <span class="s">"你是專業醫藥文獻翻譯。將以下內容翻成通順"</span>
+    + <span class="s">"的繁體中文,藥名、學名保留英文,不要"</span>
+    + <span class="s">"加註解。原文:\n\n"</span> + text;
+
+  <span class="k">const</span> res = UrlFetchApp.fetch(
+    <span class="s">"https://api.groq.com/openai/v1/chat/completions"</span>,
+    {
+      method: <span class="s">"post"</span>,
+      headers:{ Authorization:
+        <span class="s">"Bearer "</span> + props(<span class="s">"GROQ_API_KEY"</span>) },
+      contentType: <span class="s">"application/json"</span>,
+      payload: JSON.stringify({
+        model: <span class="s">"llama-3.3-70b-versatile"</span>,
+        messages:[{ role:<span class="s">"user"</span>, content:prompt }]
+      })
+    });
+  <span class="k">return</span> JSON.parse(res)
+    .choices[<span class="s">0</span>].message.content;
+}</pre>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>金鑰怎麼存:</b>GAS 編輯器 → 專案設定 → 指令碼屬性 → 新增 <code>GROQ_API_KEY</code>,值貼上金鑰。model 名稱以 Groq 官網當前清單為準。</div></div>
+  </div>
+  <div class="pageno">07 / translate.gs</div>
+</section>
+
+<!-- 08 compose + main 程式碼 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">可複製 · compose.gs + main.gs</div>
+    <h2 style="color:#fff">組報,並每週自動出刊</h2>
+    <p class="lead">compose 把內容排成電子報存進 Drive;main 把四段串起來,設一個每週觸發器就自動化。</p>
+    <div class="terminal">
+      <div class="term-bar"><span></span><span></span><span></span><span class="fn">compose.gs</span><button class="copy-btn" data-target="cc">複製</button></div>
+<pre id="cc"><span class="c">// compose.gs — 組成電子報並存進 Drive</span>
+<span class="k">function</span> <span class="k">composeEmail</span>(items) {
+  <span class="k">const</span> today = Utilities.formatDate(
+    <span class="k">new</span> Date(), <span class="s">"GMT+8"</span>, <span class="s">"yyyy-MM-dd"</span>);
+  <span class="k">let</span> body = <span class="s">"【本週文獻電子報】"</span> + today + <span class="s">"\n\n"</span>;
+
+  items.forEach(<span class="k">function</span>(it, i) {
+    body += (i+<span class="s">1</span>) + <span class="s">". "</span> + it.titleZh + <span class="s">"\n"</span>;
+    body += it.abstractZh + <span class="s">"\n\n"</span>;
+  });
+
+  DriveApp.createFile(
+    <span class="s">"newsletter-"</span> + today + <span class="s">".txt"</span>,
+    body, MimeType.PLAIN_TEXT);
+  <span class="k">return</span> body;   <span class="c">// 也回傳,供 LineBot 推播</span>
+}</pre>
+    </div>
+    <div class="terminal">
+      <div class="term-bar"><span></span><span></span><span></span><span class="fn">main.gs</span><button class="copy-btn" data-target="cm">複製</button></div>
+<pre id="cm"><span class="c">// main.gs — 把四段串起來</span>
+<span class="k">function</span> <span class="k">buildNewsletter</span>() {
+  <span class="k">const</span> ids = searchPubMed(CONFIG.query, CONFIG.maxHits);
+  <span class="k">const</span> raw = fetchAbstracts(ids);
+  <span class="k">const</span> zh  = translate(raw);
+  <span class="k">return</span> composeEmail(parseItems(zh));
+}
+
+<span class="c">// 只跑一次:建立「每週一早上八點」觸發器</span>
+<span class="k">function</span> <span class="k">setupWeeklyTrigger</span>() {
+  ScriptApp.newTrigger(<span class="s">"buildNewsletter"</span>)
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.MONDAY)
+    .atHour(<span class="s">8</span>)
+    .create();
+}</pre>
+    </div>
+  </div>
+  <div class="pageno">08 / compose + main</div>
+</section>
+
+<!-- 09 一次跑通 -->
+<section class="slide paper">
+  <div class="inner reveal">
+    <div class="eyebrow">一次跑通的順序</div>
+    <h2>四步驟,從此自動出刊</h2>
+    <div class="clist">
+      <div class="row"><div class="mk">1</div><div><b>填好 config.gs</b> — <span>把關鍵字改成你的專科(英文),設定要抓幾篇。</span></div></div>
+      <div class="row"><div class="mk">2</div><div><b>存好 GROQ_API_KEY</b> — <span>指令碼屬性新增金鑰,translate.gs 才讀得到。</span></div></div>
+      <div class="row"><div class="mk">3</div><div><b>手動跑 buildNewsletter()</b> — <span>看 Drive 有沒有生出電子報檔,確認整條線通。</span></div></div>
+      <div class="row"><div class="mk">4</div><div><b>跑 setupWeeklyTrigger()</b> — <span>開啟自動出刊,之後每週一早上八點自己跑。</span></div></div>
+    </div>
+    <div class="callout"><span class="ic">▶</span><div><b>先印出再串接。</b>每段先用 <code>Logger.log</code> 印出結果確認對了,再接下一段,最好除錯。</div></div>
+  </div>
+  <div class="pageno">09 / RUN</div>
+</section>
+
+<!-- 10 收尾 -->
+<section class="slide ink">
+  <div class="inner reveal">
+    <div class="eyebrow">銜接下一段</div>
+    <h2 style="color:#fff">產內容完成,接下來送出去</h2>
+    <p class="lead">四支檔各司其職,main.gs 串起來,設一次觸發器,機器人每週自己出刊。下一段:讓 LineBot 把這封電子報推到藥師群組。</p>
+    <div class="meta" style="margin-top:38px;display:flex;gap:14px;flex-wrap:wrap">
+      <span class="chip hot">一個檔做一件事</span>
+      <span class="chip">config 分離設定</span>
+      <span class="chip">金鑰存指令碼屬性</span>
+      <span class="chip">每週自動觸發</span>
+    </div>
+    <p style="margin-top:44px;font-family:'JetBrains Mono';color:var(--amber);font-size:14px;letter-spacing:.1em">℞ 讓機器人接手重複的事,把時間還給專業判斷。</p>
+  </div>
+  <div class="pageno">10 / END</div>
+</section>
+
+<script>
+  // reveal
+  const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')})},{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+  // copy buttons
+  document.querySelectorAll('.copy-btn').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var el=document.getElementById(btn.getAttribute('data-target'));
+      if(!el)return;
+      navigator.clipboard.writeText(el.innerText).then(function(){
+        var o=btn.textContent;btn.textContent='已複製 ✓';btn.classList.add('copied');
+        setTimeout(function(){btn.textContent=o;btn.classList.remove('copied');},1600);
+      });
+    });
+  });
+</script>
+</body>
+</html>
