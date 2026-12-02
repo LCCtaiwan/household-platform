@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智慧家庭管理平台</title>
+  <?!= include('Styles') ?>
+</head>
+<body data-initial-page="<?= initialPage ?>">
+  <a class="skip" href="#main">跳到主要內容</a>
+  <div id="view-as-banner" role="status" hidden></div>
+  <div id="shell">
+    <aside id="sidebar" aria-label="主要導覽">
+      <p class="brand">家的日常<br><span>把小事貼在一起</span></p>
+      <nav id="desktop-nav"></nav>
+      <p class="sidebar-note">一點一點，照顧家的日常</p>
+    </aside>
+    <div id="workspace">
+      <div id="admin-context" class="admin-context" hidden>
+        <strong>管理後台</strong>
+        <a id="home-link" href="#home">回到家用畫面</a>
+      </div>
+      <header class="topbar">
+        <div hidden>
+          <strong id="household-name">家的日常</strong>
+          <p id="identity">正在確認帳號…</p>
+        </div>
+        <button id="refresh" type="button" aria-label="更新資料"></button>
+      </header>
+      <main id="main" tabindex="-1" aria-live="polite">
+        <section class="skeleton" role="status">
+          <p>正在準備家裡的資料…</p>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <nav id="bottom-nav" aria-label="手機主要導覽"></nav>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <?!= include('ClientCore') ?>
+  <?!= include('ApiClient') ?>
+  <?!= include('App') ?>
+  <?!= include('ViewHome') ?>
+  <?!= include('ViewInventory') ?>
+  <?!= include('ViewIntake') ?>
+  <?!= include('ViewShopping') ?>
+  <?!= include('ViewTasks') ?>
+  <?!= include('ViewAssets') ?>
+  <?!= include('ViewAdmin') ?>
+  <script>
+  document.addEventListener('DOMContentLoaded', function() {
+    App.start();
+  });
+  </script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<script>
+App.views.home = async function(host) {
+  var state = App.state('home', {
+    scope: 'all'
+  });
+
+  var results = await Promise.all([App.read('getHome', {scope: state.scope}), App.read('listProducts', {}), App.read('listTasks', {filter: state.scope === 'mine' ? 'mine' : 'all'}), App.read('listShopping', {status: 'all'})]);
+  var r = results[0];
+  var products = results[1].ok ? results[1].data : [];
+  var shopping = results[3].ok ? results[3].data : [];
+
+  if (!r.ok) {
+    App.errorState(host, r);
+    return;
+  }
+
+  var hour = Number(new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Taipei', hour: 'numeric', hourCycle: 'h23'}).format(new Date()));
+  var greeting = hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安';
+  var date = new Intl.DateTimeFormat('zh-TW', {timeZone: 'Asia/Taipei', month: 'long', day: 'numeric', weekday: 'long'}).format(new Date());
+  if (!results[1].ok) {
+    App.showError(host, results[1]);
+  }
+  if (!results[3].ok) {
+    App.showError(host, results[3]);
+  }
+
+  var head = App.el('div', null, 'page-head home-head');
+  var greetingBox = App.el('div');
+  greetingBox.append(App.el('p', date), App.el('h1', greeting + '，' + App.boot().household.name));
+  var avatar = App.avatarMenu();
+  head.append(greetingBox, avatar);
+  host.append(head);
+  var today = App.el('section', null, 'today-card');
+  var sentence = App.el('p');
+  sentence.append(App.el('strong', r.data.items.length), App.el('span', r.data.items.length ? '件小事，花不到 5 分鐘' : '件，都處理好了'));
+  today.append(App.el('h2', '今天要處理'), sentence);
+  host.append(today);
+
+  App.tabbar(host, [{
+    id: 'all',
+    name: '全家'
+  }, {
+    id: 'mine',
+    name: '我的'
+  }], state.scope, function(id) {
+    state.scope = id;
+    App.render();
+  });
+
+  var stats = App.el('div', null, 'stats');
+
+  var activeTasks = results[2].ok ? results[2].data.filter(function(t) {
+    return t.status === 'open' || t.status === 'in_progress';
+  }) : [];
+  if (!results[2].ok) {
+    App.showError(host, results[2]);
+  }
+  [
+    ['快到期', r.data.summary.expiring, 'inventory', 'coral', r.data.summary.expired ? '另有 ' + r.data.summary.expired + ' 件已過期' : '先用掉，剛剛好'],
+    ['要買', r.data.summary.toBuy, 'shopping', 'yellow', '順路帶回家'],
+    ['家務待辦', results[2].ok ? activeTasks.filter(function(t) { return t.taskType !== 'maintenance'; }).length : '—', 'tasks', 'mint', '一起分工做'],
+    ['家電保養', results[2].ok ? activeTasks.filter(function(t) { return t.taskType === 'maintenance'; }).length : '—', 'assets', 'lavender', '記得照顧它']
+  ].forEach(function(x) {
+    var c = App.button('', function() { App.navigate(x[2]); }, 'stat magnet-' + x[3]);
+    c.setAttribute('aria-label', x[0] + ' ' + x[1] + ' 件，' + x[4]);
+    c.append(App.icon(x[2]), App.el('strong', x[1]), App.el('span', x[0]), App.el('p', x[4], 'stat-note'));
+    stats.append(c);
+  });
+  host.append(stats);
+  var split = App.el('div', null, 'split');
+  var list = App.el('section');
+  var progress = App.el('section');
+  split.append(list, progress);
+  host.append(split);
+  list.append(App.el('h2', '先處理這些'));
+  if (!r.data.items.length) {
+    App.empty(list, '目前沒有需要處理的事', function() { App.navigate('intake'); }, '新增物品');
+  }
+  r.data.items.forEach(function(item) {
+    var c = App.card(list);
+    var tone = item.kind === 'batch' ? 'danger' : item.kind === 'task' ? 'info' : 'warn';
+    c.classList.add('reminder', 'tone-' + tone);
+    var tile = App.el('div', null, 'icon-tile');
+    tile.append(App.icon(item.kind === 'batch' ? 'inventory' : item.kind === 'task' ? 'calendar' : 'shopping'));
+    var copy = App.el('div', null, 'reminder-copy');
+    function viewItem() {
+      if (item.kind === 'batch') {
+        App.state('inventory').q = item.title;
+      }
+      App.navigate(item.kind === 'shopping' ? 'shopping' : item.kind === 'task' ? 'tasks' : 'inventory');
+    }
+    var title = App.button(item.title, viewItem, 'title-link');
+    title.setAttribute('aria-label', '查看' + item.title);
+    var heading = App.el('h3');
+    heading.append(title);
+    copy.append(heading);
+    var note = item.statusText;
+    if (item.dueDate) {
+      note += ' · ' + (item.kind === 'batch' ? ClientCore.expiryText(item.dueDate) : ClientCore.formatDate(item.dueDate));
+    }
+    if (item.assignee) {
+      note += ' · ' + App.memberName(item.assignee);
+    }
+    copy.append(App.el('p', note));
+    c.append(tile, copy);
+    var actions = App.el('div', null, 'actions');
+    var extras = App.el('div', null, 'actions extra-actions');
+    c.append(actions);
+
+    if (item.kind === 'batch' || item.kind === 'lowstock') {
+      var product = products.find(function(p) {
+        return p.productId === (item.productId || item.refId) || p.batches.some(function(b) { return b.batchId === item.refId; });
+      });
+      if (product && ClientCore.quickBatch(product, false)) {
+        var controls = App.quickControls(c, JSON.parse(JSON.stringify(product)), null, true);
+        (item.kind === 'batch' ? actions : extras).append(controls);
+      }
+      var add = App.button('加入購物', async function() {
+        var result = await api.call('createShopping', {
+          productId: product ? product.productId : item.refId,
+          requestedName: item.title,
+          quantity: 1,
+          unit: product ? product.unit : item.unit,
+          sourceType: item.kind === 'lowstock' ? 'lowstock' : 'manual'
+        }, {
+          button: add,
+          formKey: 'low:' + item.refId
+        });
+
+        if (!result.ok) {
+          App.showError(c, result);
+          return;
+        }
+
+        App.toast(result.data.deduplicated ? '已有待買需求，沒有重複新增' : '已加入購物清單');
+        App.render();
+      }, product && ClientCore.quickBatch(product, false) ? '' : 'primary');
+      if (shopping.some(function(row) {
+        return row.productId === (product ? product.productId : item.refId) && ['open', 'claimed'].includes(row.status);
+      })) {
+        add.textContent = '已加入';
+        add.className = 'magnet-mint';
+      }
+      add.disabled = item.kind === 'batch' && !product;
+      if (item.kind === 'lowstock' || !actions.childNodes.length) {
+        actions.append(add);
+      } else {
+        extras.append(add);
+      }
+    } else if (item.kind === 'shopping' && item.statusCode === 'open') {
+      var claim = App.button('我來買', function() {
+        App.act(c, 'claimShopping', {
+          shoppingId: item.refId
+        }, item.version, claim);
+      });
+
+      actions.append(claim);
+    } else if (item.kind === 'task' && !item.assignee) {
+      var task = App.button('我來做', function() {
+        App.act(c, 'claimTask', {
+          taskId: item.refId
+        }, item.version, task);
+      });
+
+      actions.append(task);
+    }
+
+    if (!actions.childNodes.length) {
+      actions.append(App.button('查看', viewItem));
+    }
+    if (extras.childNodes.length) {
+      var more = App.more(c, '其他操作');
+      more.append(extras);
+    }
+  });
+
+  var family = App.card(progress, '家人的進度');
+
+  r.data.progress.forEach(function(m) {
+    var row = App.el('div', null, 'batch');
+    row.append(App.el('h3', m.displayName), App.el('p',
+      '處理中 ' + m.active + ' 件 · 已完成 ' + m.done + ' 件', 'muted'));
+    family.append(row);
+  });
+
+  var links = App.card(progress, '家裡的其他事情');
+
+  links.append(App.button('家電與保養', function() {
+    App.navigate('assets');
+  }));
+
+  if (App.boot().me.role === 'admin') {
+    links.append(App.button('管理後台', function() {
+      App.navigate('admin');
+    }));
+  }
+};
+</script>

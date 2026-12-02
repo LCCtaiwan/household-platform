@@ -1,0 +1,232 @@
+<script>
+var ClientCore = (function() {
+  var AUTH_MESSAGE = '無法確認你的 Google 帳號。若瀏覽器同時登入多個 Google 帳號，請改用無痕視窗或只登入一個帳號的瀏覽器開啟。';
+
+  var labels = {
+    expired: ['已過期', 'red'],
+    expiring: ['即期', 'amber'],
+    unknown: ['未填', 'grey'],
+    ok: ['效期正常', 'green'],
+    lowstock: ['低庫存', 'amber'],
+    unclaimed: ['未認領', 'grey'],
+    open: ['待處理', 'grey'],
+    claimed: ['購買中', 'green'],
+    in_progress: ['處理中', 'green'],
+    done: ['已完成', 'green'],
+    cancelled: ['已取消', 'grey'],
+    overdue: ['已逾期', 'red'],
+    admin: ['管理者', 'green'],
+    member: ['家庭成員', 'grey'],
+    active: ['啟用', 'green'],
+    disabled: ['停用', 'grey'],
+    pending: ['處理中', 'amber'],
+    committed: ['已完成', 'green'],
+    failed: ['未完成', 'red'],
+    draft: ['草稿，需人工確認', 'amber'],
+    intake: ['入庫', 'green'],
+    consume: ['取用', 'grey'],
+    discard: ['丟棄', 'grey'],
+    adjust: ['盤點調整', 'grey'],
+    reversal: ['復原', 'grey']
+  };
+
+  function makeRequestId() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+
+    return 'req-' + Date.now().toString(36) + '-' +
+      Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
+  }
+
+  function classifyRunFailure(err) {
+    var msg = String(typeof err === 'string' ? err : err && err.message || '').trim();
+    var auth = /authoriz|permission|PERMISSION_DENIED|We're sorry|401|403/i.test(msg);
+    var connection = !msg || /NetworkError|HTTP\s+500|Connection failure|ScriptError/i.test(msg);
+
+    return {
+      code: auth ? 'UNAUTHENTICATED' : 'UPSTREAM_UNAVAILABLE',
+      message: auth ? AUTH_MESSAGE : connection ?
+        '連不上伺服器。若這個瀏覽器同時登入多個 Google 帳號，請改用無痕視窗只登入一個帳號再試；已填寫的內容會保留。如果你是剛加入的家庭成員，請管理員在後台按「同步試算表共用」。' :
+        '連線未完成，請稍後重試。已填寫的內容會保留。如果你是剛加入的家庭成員，請管理員在後台按「同步試算表共用」。'
+    };
+  }
+
+  function validateImageFile(file, maxBytes) {
+    if (!file || !['image/jpeg', 'image/png'].includes(file.type)) {
+      return '目前只支援 JPEG 或 PNG；HEIC、WebP 請先轉成 JPEG 或 PNG。';
+    }
+
+    if (!Number.isFinite(file.size) || file.size <= 0) {
+      return '照片檔案無效，請重新選擇。';
+    }
+
+    if (file.size > (maxBytes || 6291456)) {
+      return '照片超過大小上限，請縮小後再試。';
+    }
+
+    return null;
+  }
+
+  function statusLabel(code) {
+    var x = labels[code] || ['狀態待確認', 'grey'];
+
+    return {
+      text: x[0],
+      tone: x[1]
+    };
+  }
+
+  function formatDate(value) {
+    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '未填';
+  }
+
+  function shoppingSearchKeyword(item, product) {
+    return (product ? [product.name, product.brand, product.model] : [item.requestedName])
+      .map(function(value) {
+        return String(value == null ? '' : value).trim();
+      }).filter(function(value) {
+        return value !== '';
+      }).join(' ');
+  }
+
+  function shoppingSearchLinks(keyword) {
+    var encoded = encodeURIComponent(keyword);
+    return [{
+      name: 'PChome',
+      url: 'https://24h.pchome.com.tw/search/?q=' + encoded
+    }, {
+      name: 'momo',
+      url: 'https://www.momoshop.com.tw/search/searchShop.jsp?keyword=' + encoded
+    }, {
+      name: '蝦皮',
+      url: 'https://shopee.tw/search?keyword=' + encoded
+    }];
+  }
+
+  function validDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) {
+      return false;
+    }
+
+    var d = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
+  }
+
+  function validateFields(fields) {
+    var errors = {};
+
+    ['name', 'category', 'unit', 'locationId'].forEach(function(k) {
+      if (!String(fields[k] || '').trim()) {
+        errors[k] = '這一欄必填';
+      }
+    });
+
+    if (fields.quantity === '' || fields.quantity == null ||
+      !Number.isFinite(Number(fields.quantity)) || Number(fields.quantity) <= 0) {
+      errors.quantity = '數量必須大於零';
+    }
+
+    ['expiryDate', 'purchaseDate'].forEach(function(k) {
+      if (fields[k] && !validDate(fields[k])) {
+        errors[k] = '請填寫真實的日曆日期';
+      }
+    });
+
+    if (fields.minQuantity !== '' && fields.minQuantity != null &&
+      (!Number.isFinite(Number(fields.minQuantity)) || Number(fields.minQuantity) < 0)) {
+      errors.minQuantity = '最低庫存須為零或正數';
+    }
+
+    if (fields.barcode && !/^\d{8,14}$/.test(fields.barcode)) {
+      errors.barcode = '條碼須為 8 到 14 位數字';
+    }
+
+    return errors;
+  }
+
+  var iconPaths = {
+    home: ['M3 11 12 3l9 8', 'M5 10v11h14V10', 'M9 21v-7h6v7'],
+    inventory: ['M5 8h14v13H5z', 'M8 3h8l3 5H5z', 'M9 13h6'],
+    intake: ['M12 5v14', 'M5 12h14'],
+    more: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+    search: ['M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15', 'm16 16 5 5'],
+    shopping: ['M4 7h16l-1 14H5z', 'M8 8V6a4 4 0 0 1 8 0v2'],
+    tasks: ['M5 4h14v17H5z', 'm8 12 3 3 6-7', 'M9 2h6v4H9z'],
+    assets: ['M14 4a6 6 0 0 0-7 7L2 17l5 5 6-6a6 6 0 0 0 7-7l-4 4-5-5 4-4'],
+    admin: ['M4 6h16', 'M4 12h16', 'M4 18h16', 'M8 3v6', 'M16 9v6', 'M9 15v6'],
+    refresh: ['M20 10a8 8 0 1 0-2 8', 'M20 3v7h-7'],
+    calendar: ['M4 5h16v16H4z', 'M8 2v6', 'M16 2v6', 'M4 10h16']
+  };
+
+  function icon(name) {
+    // 測試替身沒有 SVG 時仍保留文字標籤；瀏覽器使用內嵌 SVG。
+    if (!document.createElementNS) {
+      return document.createElement('span');
+    }
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    (iconPaths[name] || iconPaths.inventory).forEach(function(data) {
+      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', data);
+      svg.append(path);
+    });
+    return svg;
+  }
+
+  function quickBatch(product, increase) {
+    var available = (product.batches || []).filter(function(batch) {
+      return Number(batch.quantity) > 0;
+    }).sort(function(a, b) {
+      return (a.expiryDate || '9999').localeCompare(b.expiryDate || '9999') ||
+        String(a.batchId).localeCompare(String(b.batchId));
+    });
+
+    return available[0] || (increase ? (product.batches || []).slice().sort(function(a, b) {
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || '')) ||
+        String(b.batchId).localeCompare(String(a.batchId));
+    })[0] : null);
+  }
+
+  function reminderDays(value) {
+    var n = Number(value);
+    if (!Number.isInteger(n) || n < 1 || n > 365) {
+      throw Error('請填 1 到 365 的整數天數');
+    }
+    return n;
+  }
+
+  function expiryText(value, today) {
+    if (!value) {
+      return '效期未填';
+    }
+    today = today || new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Taipei'}).format(new Date());
+    var days = Math.round((Date.parse(value + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000);
+    return days < 0 ? '已過期 ' + Math.abs(days) + ' 天' : days === 0 ? '今天到期' : '還有 ' + days + ' 天到期';
+  }
+
+  return {
+    icon: icon,
+    quickBatch: quickBatch,
+    reminderDays: reminderDays,
+    expiryText: expiryText,
+    AUTH_MESSAGE: AUTH_MESSAGE,
+    makeRequestId: makeRequestId,
+    classifyRunFailure: classifyRunFailure,
+    validateImageFile: validateImageFile,
+    statusLabel: statusLabel,
+    formatDate: formatDate,
+    shoppingSearchKeyword: shoppingSearchKeyword,
+    shoppingSearchLinks: shoppingSearchLinks,
+    validDate: validDate,
+    validateFields: validateFields
+  };
+})();
+</script>

@@ -1,0 +1,180 @@
+<script>
+App.views.shopping = async function(host) {
+  var state = App.state('shopping', {
+    status: 'all'
+  });
+
+  var results = await Promise.all([App.read('listShopping', {
+    status: state.status
+  }), App.read('listProducts', {})]);
+
+  var r = results[0];
+  var products = results[1];
+
+  if (!r.ok || !products.ok) {
+    App.errorState(host, !r.ok ? r : products);
+    return;
+  }
+
+  App.heading(host, '購物清單', '我來買，買回再打勾。');
+
+  App.tabbar(host, [{
+    id: 'all',
+    name: '全部'
+  }, {
+    id: 'open',
+    name: '待購買'
+  }, {
+    id: 'claimed',
+    name: '購買中'
+  }, {
+    id: 'done',
+    name: '已買回'
+  }], state.status, function(id) {
+    state.status = id;
+    App.render();
+  });
+
+  var add = App.el('details', null, 'card details');
+  add.append(App.el('summary', '新增購物需求'));
+  host.append(add);
+  var f = App.el('form');
+  add.append(f);
+
+  var product = App.field(f, 'productId', '對應物品（可不選）', '', 'select', [{
+    id: '',
+    name: '尚未建立物品'
+  }].concat(products.data.map(function(p) {
+    return {
+      id: p.productId,
+      name: p.name
+    };
+  })));
+
+  var name = App.field(f, 'requestedName', '想買什麼', '');
+  var qty = App.field(f, 'quantity', '數量', 1, 'number');
+  var unit = App.field(f, 'unit', '單位', '');
+
+  product.addEventListener('change', function() {
+    var p = products.data.find(function(p) {
+      return p.productId === product.value;
+    });
+
+    if (p) {
+      name.value = p.name;
+      unit.value = p.unit;
+    }
+  });
+
+  App.bind(f, 'createShopping', function() {
+    return Object.assign(App.values(f), {
+      sourceType: 'manual'
+    });
+  }, {
+    formKey: 'shopping-create',
+
+    onSuccess: async function(data) {
+      if (data.deduplicated) {
+        App.toast(data.unitMismatch || data.quantityMismatch ? '已有購物需求，數量或單位不同，請先核對原需求' :
+          '已有購物需求，沒有重複新增');
+      }
+
+      await App.render();
+    }
+  });
+
+  if (!r.data.length) {
+    App.empty(host, '目前沒有購物需求', function() {
+      add.open = true;
+      name.focus();
+    }, '新增購物需求');
+
+    return;
+  }
+
+  r.data.forEach(function(item) {
+    var c = App.card(host);
+
+    var statusText = {
+      open: '待購買',
+      claimed: '購買中',
+      done: '已買回',
+      cancelled: '已取消'
+    };
+
+    c.append(
+      App.el('h2', item.requestedName),
+      App.badge(item.status, statusText[item.status]),
+      App.el('p', item.quantity + ' ' + item.unit + ' · ' + App.memberName(item.assigneeId))
+    );
+
+    var actions = App.el('div', null, 'actions');
+    var panel = App.el('div');
+    c.append(actions, panel);
+
+    if (item.status === 'open') {
+      var claim = App.button('認領', function() {
+        App.act(c, 'claimShopping', {
+          shoppingId: item.shoppingId
+        }, item.version, claim);
+      });
+
+      actions.append(claim);
+    }
+
+    if (item.status === 'claimed' && (item.assigneeId === App.boot().me.memberId ||
+      App.boot().me.role === 'admin')) {
+      var unclaim = App.button('取消認領', function() {
+        App.act(c, 'unclaimShopping', {
+          shoppingId: item.shoppingId
+        }, item.version, unclaim);
+      });
+
+      actions.append(unclaim);
+    }
+
+    if (item.status === 'open' || item.status === 'claimed') {
+      var linkedProduct = products.data.find(function(p) {
+        return p.productId === item.productId;
+      });
+      var keyword = ClientCore.shoppingSearchKeyword(item, linkedProduct);
+      var shortcuts = App.el('div', null, 'actions price-shortcuts');
+      shortcuts.append(App.el('span', '比價', 'price-label'));
+      ClientCore.shoppingSearchLinks(keyword).forEach(function(provider) {
+        var link = App.el('a', provider.name, 'price-link');
+        link.setAttribute('href', provider.url);
+        link.setAttribute('target', '_blank');
+        link.setAttribute('rel', 'noopener noreferrer');
+        link.setAttribute('aria-label', '在 ' + provider.name + ' 搜尋 ' + keyword);
+        shortcuts.append(link);
+      });
+      c.append(shortcuts);
+
+      actions.append(App.button('確認買回', function() {
+        panel.replaceChildren();
+
+        var p = products.data.find(function(p) {
+          return p.productId === item.productId;
+        });
+
+        IntakeUI.build(panel, products.data, {
+          shopping: item,
+          product: p,
+          onSuccess: App.render
+        });
+      }));
+
+      if (!item.assigneeId || item.assigneeId === App.boot().me.memberId ||
+        App.boot().me.role === 'admin') {
+        var cancel = App.button('取消需求', function() {
+          App.act(c, 'cancelShopping', {
+            shoppingId: item.shoppingId
+          }, item.version, cancel);
+        }, 'danger');
+
+        actions.append(cancel);
+      }
+    }
+  });
+};
+</script>

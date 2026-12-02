@@ -1,0 +1,384 @@
+<script>
+App.views.inventory = async function(host) {
+  var state = App.state('inventory', {
+    q: '',
+    category: '',
+    locationId: '',
+    includeArchived: false
+  });
+
+  var r = await App.read('listProducts', state);
+
+  if (!r.ok) {
+    App.errorState(host, r);
+    return;
+  }
+
+  App.heading(host, '家裡的東西');
+
+  var filters = App.el('form', null, 'search-form');
+  var searchRow = App.el('div', null, 'search-row');
+  var searchBox = App.el('div', null, 'search-box');
+  searchBox.append(App.icon('search'));
+  var q = App.field(searchBox, 'q', '找東西', state.q, 'search');
+  q.placeholder = '找東西，例如：鮮乳';
+  searchBox.querySelector('label').className = 'sr-only';
+  searchRow.append(searchBox);
+  filters.append(searchRow);
+  var extraFilters = App.more(filters, '更多篩選');
+  extraFilters.classList.add('filter-details');
+  var location = App.field(extraFilters, 'locationId', '位置', state.locationId, 'select', [{
+    id: '',
+    name: '所有位置'
+  }].concat(App.boot().settings.locations));
+
+  var search = App.el('button');
+  search.setAttribute('aria-label', '搜尋');
+  search.append(App.icon('search'));
+  search.type = 'submit';
+  searchRow.append(search);
+
+  var archived = App.button(state.includeArchived ? '只看使用中' : '包含封存物品', function() {
+    state.includeArchived = !state.includeArchived;
+    state.q = q.value;
+    state.locationId = location.value;
+    App.render();
+  });
+
+  extraFilters.append(archived);
+
+  filters.addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    Object.assign(state, {
+      q: q.value,
+      locationId: location.value
+    });
+
+    App.render();
+  });
+
+  host.append(filters);
+  App.tabbar(host, [{id: '', name: '全部'}].concat(App.boot().settings.categories), state.category, function(id) {
+    state.category = id;
+    state.q = q.value;
+    state.locationId = location.value;
+    App.render();
+  });
+  var historyBox = App.el('details', null, 'card details');
+  historyBox.append(App.el('summary', '我的操作紀錄與復原'));
+  extraFilters.append(historyBox);
+
+  historyBox.addEventListener('toggle', async function() {
+    if (!historyBox.open || historyBox.dataset.loaded) {
+      return;
+    }
+
+    historyBox.dataset.loaded = 'true';
+
+    var historyResult = await api.call('listAudit', {
+      limit: 30
+    });
+
+    if (!historyResult.ok) {
+      App.showError(historyBox, historyResult);
+      historyBox.dataset.loaded = '';
+      return;
+    }
+
+    var own = historyResult.data.filter(function(a) {
+      return a.actorId === App.boot().me.memberId;
+    });
+
+    if (!own.length) {
+      historyBox.append(App.el('p', '目前還沒有你的操作紀錄。'));
+    }
+
+    var names = {
+      confirmIntake: '確認入庫',
+      consumeBatch: '取用',
+      discardBatch: '丟棄',
+      adjustBatch: '盤點'
+    };
+
+    own.forEach(function(a) {
+      var row = App.el('div', null, 'batch');
+      row.append(App.el('p', (names[a.action] || '資料操作') + ' · ' + a.time), App.badge(a.status));
+
+      if (a.status === 'committed' && names[a.action]) {
+        var reverse = App.button('復原此操作', function() {
+          App.act(row, 'reverseOperation', {
+            operationId: a.operationId
+          }, null, reverse, 'reverse:' + a.operationId);
+        });
+
+        row.append(reverse);
+      }
+
+      historyBox.append(row);
+    });
+  });
+
+  if (!r.data.length) {
+    App.empty(host, '還沒有物品，從入庫開始', function() {
+      App.navigate('intake');
+    }, '新增物品');
+
+    return;
+  }
+
+  r.data.forEach(function(product) {
+    var c = App.card(host);
+    c.classList.add('product-card');
+    var info = App.el('div', null, 'product-info');
+    c.append(info);
+    var top = App.el('div', null, 'item-head');
+    top.append(App.el('h2', product.name));
+
+    if (product.lowStock) {
+      top.append(App.badge('lowstock'));
+    }
+
+    info.append(top);
+    var nearest = ClientCore.quickBatch(product, false);
+    var expiryBadge = App.badge(nearest ? nearest.expiryStatus : 'unknown',
+      nearest ? ClientCore.expiryText(nearest.expiryDate) : '目前沒有庫存');
+    info.append(expiryBadge);
+    var locationBatches = product.batches.filter(function(batch) {
+      return Number(batch.quantity) > 0;
+    });
+    if (!locationBatches.length) {
+      locationBatches = product.batches;
+    }
+    var locations = Array.from(new Set(locationBatches.map(function(batch) {
+      return App.locationName(batch.locationId);
+    })));
+    info.append(App.el('p', locations.join('、') || '位置未填', 'muted'));
+    function colorCard() {
+      var nearest = ClientCore.quickBatch(product, false);
+      var category = App.boot().settings.categories.find(function(option) { return option.id === product.category; });
+      var tone = nearest && ['expired', 'expiring'].includes(nearest.expiryStatus) ? 'coral' : product.lowStock ? 'yellow' : category && ['medicine', 'other'].includes(category.ruleCategory) ? 'lavender' : 'mint';
+      ['coral', 'yellow', 'mint', 'lavender'].forEach(function(color) { c.classList.remove('magnet-' + color); });
+      c.classList.add('magnet-' + tone);
+    }
+    colorCard();
+    var batchLabels = [];
+    App.quickControls(c, product, function() {
+      colorCard();
+      var latest = ClientCore.quickBatch(product, false);
+      var status = ClientCore.statusLabel(latest ? latest.expiryStatus : 'unknown');
+      expiryBadge.className = 'badge ' + status.tone;
+      expiryBadge.textContent = latest ? ClientCore.expiryText(latest.expiryDate) : '目前沒有庫存';
+      batchLabels.forEach(function(label) {
+        var fresh = product.batches.find(function(row) { return row.batchId === label.batch.batchId; });
+        if (fresh) {
+          Object.assign(label.batch, fresh);
+          label.node.textContent = fresh.quantity + ' ' + product.unit;
+        }
+      });
+    });
+    var detail = App.el('details', null, 'details product-detail');
+    detail.append(App.el('summary', '查看與修改'));
+    c.append(detail);
+    // 卡片空白處可展開；按鈕、表單與文字選取不攔截。
+    c.addEventListener('click', function(event) {
+      if (event.target.closest('button,details,input,select,textarea,a') || window.getSelection().toString()) {
+        return;
+      }
+      detail.open = !detail.open;
+    });
+    var actions = App.el('div', null, 'actions');
+    detail.append(actions);
+
+    actions.append(App.button('補充入庫', function() {
+      App.state('intake').productId = product.productId;
+      App.navigate('intake');
+    }));
+
+    function editProduct() {
+      editor.replaceChildren();
+      var f = App.el('form');
+      editor.append(f);
+      App.field(f, 'name', '名稱', product.name);
+      App.field(f, 'category', '分類', product.category, 'select', App.boot().settings.categories);
+      var minimum = App.field(f, 'minQuantity', '最低數量', product.minQuantity, 'number');
+      minimum.min = '0';
+      var more = App.more(f);
+      [['brand', '品牌'], ['model', '型號'], ['barcode', '條碼'], ['unit', '單位']].forEach(function(field) {
+        App.field(more, field[0], field[1], product[field[0]]);
+      });
+
+      var version = product.version;
+
+      App.bind(f, 'updateProduct', function() {
+        return Object.assign({
+          productId: product.productId
+        }, App.values(f));
+      }, {
+        formKey: 'product:' + product.productId,
+
+        expectedVersion: function() {
+          return version;
+        },
+
+        reload: async function() {
+          var fresh = await api.call('getProduct', {
+            productId: product.productId
+          });
+
+          if (fresh.ok) {
+            version = fresh.data.version;
+            App.toast('已取得最新資料，輸入仍保留');
+          } else {
+            App.showError(f, fresh);
+          }
+        }
+      });
+
+    }
+
+    var isArchived = product.archived === true || product.archived === 'true';
+
+    if (isArchived) {
+      c.append(App.badge('cancelled', '已封存'));
+    }
+
+    var archive = App.button(isArchived ? '恢復物品' : '封存', function() {
+      App.act(c, 'archiveProduct', {
+        productId: product.productId,
+        archived: !isArchived
+      }, product.version, archive);
+    });
+
+    actions.append(archive);
+    var editor = App.el('div');
+    detail.append(editor);
+    editProduct();
+    var moving = ClientCore.quickBatch(product, true);
+    if (moving) {
+      var move = App.el('form');
+      detail.append(move);
+      var moveLocation = App.field(move, 'locationId', '位置（優先使用這一批）', moving.locationId, 'select', App.boot().settings.locations);
+      App.bind(move, 'updateBatch', function() {
+        return {batchId: moving.batchId, locationId: moveLocation.value};
+      }, {
+        label: '儲存位置',
+        expectedVersion: function() { return Number(moving.version); },
+        formKey: 'move:' + moving.batchId,
+        reload: async function() {
+          var fresh = await api.call('getProduct', {productId: product.productId});
+          if (!fresh.ok) {
+            App.showError(move, fresh);
+            return;
+          }
+          var latest = fresh.data.batches.find(function(b) { return b.batchId === moving.batchId; });
+          if (latest) {
+            Object.assign(moving, latest);
+            App.toast('已取得最新資料，請核對位置');
+          }
+        }
+      });
+    }
+    var details = App.el('section');
+    details.append(App.el('h3', '每一批物品'));
+    detail.append(details);
+
+    product.batches.forEach(function(batch) {
+      var row = App.el('div', null, 'batch batch-summary');
+      var label = App.el('div', null, 'batch-label');
+      var batchHeading = App.el('strong', batch.quantity + ' ' + product.unit);
+      batchLabels.push({batch: batch, node: batchHeading});
+      label.append(
+        App.el('span', ClientCore.formatDate(batch.expiryDate)),
+        App.el('span', App.locationName(batch.locationId), 'muted'),
+        batchHeading,
+        App.badge(batch.expiryStatus)
+      );
+      row.append(label);
+
+      var buttons = App.el('div', null, 'actions');
+      row.append(buttons);
+      var panel = App.el('div', null, 'batch-panel');
+      row.append(panel);
+      details.append(row);
+
+      var edit = App.more(buttons, '修改');
+
+      [
+        ['consumeBatch', '登記取用'],
+        ['discardBatch', '登記丟棄'],
+        ['adjustBatch', '盤點數量'],
+        ['updateBatch', '修改效期與位置']
+      ].forEach(function(pair) {
+        edit.append(App.button(pair[1], function() {
+          panel.replaceChildren();
+          var f = App.el('form');
+          f.className = 'card form-panel';
+          panel.append(f);
+          var quantity;
+          var expiry;
+          var loc;
+          var version = batch.version;
+
+          if (pair[0] === 'updateBatch') {
+            expiry = App.field(f, 'expiryDate', '效期（可不填）', batch.expiryDate, 'date');
+            loc = App.field(f, 'locationId', '位置', batch.locationId, 'select',
+              App.boot().settings.locations);
+          } else {
+            quantity = App.field(
+              f,
+              pair[0] === 'adjustBatch' ? 'newQuantity' : 'quantity',
+              pair[0] === 'adjustBatch' ? '盤點後數量' : '本次數量',
+              pair[0] === 'adjustBatch' ? batch.quantity : 1,
+              'number'
+            );
+
+            quantity.min = pair[0] === 'adjustBatch' ? '0' : '0.000001';
+          }
+
+          App.bind(f, pair[0], function() {
+            return Object.assign({
+              batchId: batch.batchId
+            }, App.values(f));
+          }, {
+            label: pair[1],
+            formKey: pair[0] + ':' + batch.batchId,
+
+            expectedVersion: function() {
+              return version;
+            },
+
+            reload: async function() {
+              var fresh = await api.call('getProduct', {
+                productId: product.productId
+              });
+
+              if (!fresh.ok) {
+                App.showError(f, fresh);
+                return;
+              }
+
+              var b = fresh.data.batches.find(function(x) {
+                return x.batchId === batch.batchId;
+              });
+
+              if (b) {
+                version = b.version;
+                App.toast('最新庫存 ' + b.quantity + ' ' + product.unit + '；請核對輸入');
+              }
+            }
+          });
+
+          f.append(App.button('取消', function() {
+            panel.replaceChildren();
+          }));
+        }));
+      });
+    });
+  });
+  host.append(App.button('＋ 新增物品', function() {
+    App.state('intake').productId = '';
+    App.navigate('intake');
+  }, 'add-dashed'));
+};
+</script>

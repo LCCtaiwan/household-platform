@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>物品</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&amp;family=Outfit:wght@600;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D1B2F}a:hover{color:#4B4870}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFBF5; font-family: 'Noto Sans TC', sans-serif; color: #1D1B2F; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 28px 22px 0; display: flex; flex-direction: column; gap: 16px; flex-grow: 1; min-height: 0">
+    <span style="font-size: 27px; font-weight: 900; letter-spacing: -0.5px">家裡的東西</span>
+
+    <label style="display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 18px; background: #FFFFFF; border: 2px solid #1D1B2F">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D1B2F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input aria-label="找東西" placeholder="找東西，例如：鮮乳" style="border: 0; outline: 0; flex-grow: 1; font-family: inherit; font-size: 16px; background: transparent; color: #1D1B2F">
+    </label>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+        <button onClick="{{c.pick}}" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #1D1B2F; background: {{c.bg}}; color: #1D1B2F; font-size: 15px; font-weight: 700">{{c.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{items}}" as="it" hint-placeholder-count="4">
+        <div style="background: {{it.tile}}; color: {{it.ink}}; border-radius: 22px; padding: 14px 14px 14px 16px; display: flex; align-items: center; gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+            <span style="font-size: 17px; font-weight: 900">{{it.name}}</span>
+            <span style="font-size: 13px; font-weight: 500">{{it.where}}・{{it.note}}</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px; background: #FFFFFF; border-radius: 999px; padding: 4px">
+            <button aria-label="用掉 1" onClick="{{it.minus}}" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #1D1B2F; color: #FFFBF5; font-size: 22px; font-weight: 700; line-height: 1">−</button>
+            <span style="min-width: 34px; text-align: center; font-family: Outfit, sans-serif; font-size: 22px; font-weight: 800; color: #1D1B2F">{{it.qty}}</span>
+            <button aria-label="加 1" onClick="{{it.plus}}" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #1D1B2F; background: #FFFFFF; color: #1D1B2F; font-size: 22px; font-weight: 700; line-height: 1">+</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <nav aria-label="主要分頁" style="margin: 14px 16px 18px; background: #1D1B2F; border-radius: 26px; padding: 8px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Main.dc.html" aria-label="首頁" style="width: 56px; height: 52px; color: #CFCBE6; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"></path><path d="M10 20v-5h4v5"></path></svg></a>
+    <a href="Inventory.dc.html" aria-label="物品" style="width: 56px; height: 52px; border-radius: 18px; background: #FFD447; color: #1D1B2F; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M4 10h16M10 14h4"></path></svg></a>
+    <a href="Inventory.dc.html" aria-label="新增入庫" style="width: 60px; height: 52px; border-radius: 18px; background: #FF8A73; color: #3D0E06; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="Main.dc.html" aria-label="購物" style="width: 56px; height: 52px; color: #CFCBE6; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.5 11h-11z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg></a>
+    <a href="Admin.dc.html" aria-label="設定" style="width: 56px; height: 52px; color: #CFCBE6; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      filter: '全部',
+      qty: { milk: 3, egg: 8, soap: 1, med: 12 }
+    };
+  }
+  renderVals() {
+    var s = this.state;
+    var base = [
+      { id: 'milk', name: '鮮乳', where: '冰箱', note: '3 天後到期', cat: '食品', tile: '#FF8A73', ink: '#3D0E06' },
+      { id: 'egg', name: '雞蛋', where: '冰箱', note: '還有 12 天', cat: '食品', tile: '#6FE3B8', ink: '#0A3D2C' },
+      { id: 'soap', name: '洗衣精', where: '儲藏櫃', note: '快用完了', cat: '日用品', tile: '#FFD447', ink: '#4A3600' },
+      { id: 'med', name: '普拿疼', where: '藥箱', note: '明年 3 月到期', cat: '藥品', tile: '#C2B8FF', ink: '#221A5C' }
+    ];
+    var setQty = (id, d) => {
+      var q = Object.assign({}, s.qty);
+      q[id] = Math.max(0, q[id] + d);
+      this.setState({ qty: q });
+    };
+    var items = base.filter((b) => s.filter === '全部' || b.cat === s.filter).map((b) => Object.assign({}, b, {
+      qty: s.qty[b.id],
+      minus: () => setQty(b.id, -1),
+      plus: () => setQty(b.id, 1)
+    }));
+    var chips = ['全部', '食品', '日用品', '藥品'].map((label) => ({
+      label: label,
+      bg: s.filter === label ? '#FFD447' : '#FFFFFF',
+      pick: () => this.setState({ filter: label })
+    }));
+    return { items: items, chips: chips };
+  }
+}
+</script>
+</body>
+</html>

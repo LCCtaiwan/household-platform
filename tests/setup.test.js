@@ -1,0 +1,6 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGasEnv } = require('./helpers/gas-env');
+test('setup creates all 10 exact schemas, first admin and is idempotent', () => { const e = createGasEnv(); assert.equal(e.call('setupSpreadsheet').ok,true); assert.equal(e.spreadsheet.getSheets().length,10); for (const [name, headers] of Object.entries(e.context.SHEETS)) { assert.deepEqual(e.spreadsheet.getSheetByName(name).rows[0], Array.from(headers)); assert.equal(e.spreadsheet.getSheetByName(name).frozenRows,1); } assert.equal(e.sheet('Members')[0].role,'admin'); e.call('setupSpreadsheet'); assert.equal(e.sheet('Members').length,1); assert.equal(e.sheet('Settings').length,7); });
+test('getBootstrap SETUP_REQUIRED before setup', () => { const e = createGasEnv(); assert.equal(e.call('getBootstrap').error.details.reason,'SETUP_REQUIRED'); });
+test('Date cells normalize to date or ISO timestamp', () => { const e = createGasEnv(); e.call('setupSpreadsheet'); e.addRow('Batches',{batchId:'date',expiryDate:new Date('2026-12-01T00:00:00Z'),createdAt:new Date('2026-12-01T02:00:00Z')}); const row = e.context.readAll_('Batches')[0]; assert.equal(row.expiryDate,'2026-12-01'); assert.equal(row.createdAt,'2026-12-01T10:00:00+08:00'); });

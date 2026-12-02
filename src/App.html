@@ -1,0 +1,952 @@
+<script>
+var App = (function() {
+  var views = {};
+  var boot = null;
+  var current = 'home';
+  var epoch = 0;
+  var dirty = false;
+  var searchState = {};
+  var timer;
+  var bootstrapGeneration = 0;
+  var cachedOnly = false;
+  var updateTimer;
+  var updateNotice = null;
+
+  var pageNames = {
+    home: '首頁', inventory: '物品', intake: '入庫', shopping: '購物',
+    tasks: '待辦', assets: '家電', admin: '管理'
+  };
+
+  function icon(name) {
+    return ClientCore.icon(name);
+  }
+
+  function skeleton(host) {
+    var box = el('section', null, 'skeleton');
+    box.setAttribute('aria-label', '正在準備家裡的資料');
+    box.setAttribute('role', 'status');
+    box.append(el('p', '正在準備家裡的資料…', 'muted'));
+    for (var i = 0; i < 3; i++) {
+      box.append(el('div', null, 'skeleton-card'));
+    }
+    host.replaceChildren(box);
+  }
+
+  function hasEdits() {
+    var main = document.getElementById('main');
+    var active = document.activeElement;
+    return dirty || (main.querySelector && main.querySelector('form[data-dirty="true"]')) ||
+      (active && main.contains(active) && active.closest('form'));
+  }
+
+  function offerUpdate() {
+    if (updateNotice) {
+      return;
+    }
+    updateNotice = button('有新資料，點此更新', function() {
+      if (hasEdits() && !window.confirm('更新畫面會清除尚未儲存的輸入，要繼續嗎？')) {
+        return;
+      }
+      dirty = false;
+      render(true);
+    }, 'update-notice');
+    document.getElementById('main').append(updateNotice);
+  }
+
+  function read(fn, payload) {
+    if (!api.read) {
+      return api.call(fn, payload);
+    }
+    var token = epoch;
+    return api.read(fn, payload, {
+      revalidate: !cachedOnly,
+      onUpdate: function() {
+        if (token !== epoch) {
+          return;
+        }
+        clearTimeout(updateTimer);
+        updateTimer = setTimeout(function() {
+          if (token !== epoch) {
+            return;
+          }
+          if (hasEdits()) {
+            offerUpdate();
+          } else {
+            render(true);
+          }
+        }, 40);
+      },
+      onError: function(r) {
+        if (token === epoch) {
+          if (r.error.code === 'UNAUTHENTICATED' || r.error.code === 'FORBIDDEN') {
+            api.setIdentity('');
+            boot = null;
+            previewBanner();
+            document.getElementById('admin-context').hidden = true;
+            epoch++;
+            document.getElementById('desktop-nav').replaceChildren();
+            document.getElementById('bottom-nav').replaceChildren();
+            document.getElementById('identity').textContent = '尚未確認身分';
+            errorState(document.getElementById('main'), r, start);
+            return;
+          }
+          toast('更新未完成：' + r.error.message, null, 'error');
+        }
+      }
+    });
+  }
+
+  function more(host, title) {
+    var details = el('details', null, 'details');
+    details.append(el('summary', title || '更多欄位'));
+    host.append(details);
+    return details;
+  }
+
+  function el(tag, text, className) {
+    var n = document.createElement(tag);
+
+    if (text != null) {
+      n.textContent = String(text);
+    }
+
+    if (className) {
+      n.className = className;
+    }
+
+    return n;
+  }
+
+  function button(text, handler, tone) {
+    var b = el('button', text, tone || '');
+    b.type = 'button';
+
+    if (handler) {
+      b.addEventListener('click', handler);
+    }
+
+    return b;
+  }
+
+  function field(form, name, label, value, type, options) {
+    var box = el('div', null, 'field');
+    var id = 'f-' + ClientCore.makeRequestId();
+    var input;
+
+    if (type === 'select') {
+      input = el('select');
+
+      (options || []).forEach(function(o) {
+        var x = el('option', o.name);
+        x.value = o.id;
+        input.append(x);
+      });
+    } else if (type === 'textarea') {
+      input = el('textarea');
+    } else {
+      input = el('input');
+      input.type = type || 'text';
+
+      if (type === 'number') {
+        input.step = 'any';
+      }
+    }
+
+    input.name = name;
+    input.id = id;
+
+    if (value != null) {
+      input.value = value;
+    }
+
+    var lab = el('label', label);
+    lab.htmlFor = id;
+    box.append(lab, input);
+    form.append(box);
+    return input;
+  }
+
+  function values(form) {
+    var data = {};
+
+    new FormData(form).forEach(function(v, k) {
+      data[k] = v;
+    });
+
+    return data;
+  }
+
+  function badge(code, text) {
+    var label = ClientCore.statusLabel(code);
+    return el('span', text || label.text, 'badge ' + label.tone);
+  }
+
+  function toast(message, undo, tone) {
+    var t = document.getElementById('toast');
+    t.className = tone === 'error' ? 'toast-error' : '';
+    t.replaceChildren(el('span', message || '已儲存'));
+    if (undo) {
+      t.append(button('復原', undo, 'toast-undo'));
+    }
+    t.hidden = false;
+    clearTimeout(timer);
+
+    timer = setTimeout(function() {
+      t.hidden = true;
+    }, undo ? 15000 : 4500);
+  }
+
+  function clearErrors(container) {
+    container.querySelectorAll('.form-errors,.field-error').forEach(function(n) {
+      n.remove();
+    });
+
+    container.querySelectorAll('[aria-invalid]').forEach(function(n) {
+      n.removeAttribute('aria-invalid');
+      n.removeAttribute('aria-describedby');
+    });
+  }
+
+  function showError(container, response, reload) {
+    clearErrors(container);
+
+    var error = response.error || {
+      message: '操作未完成，請稍後重試'
+    };
+
+    var box = el('div', null, 'form-errors');
+    box.setAttribute('role', 'alert');
+    box.append(el('p', error.message));
+
+    if (error.code === 'CONFLICT') {
+      box.append(el('p', '已保留你的輸入。請先取得最新資料，再確認內容。'));
+
+      box.append(button('重新載入最新資料', async function() {
+        if (reload) {
+          await reload(error.details);
+        } else {
+          await render();
+        }
+      }));
+    }
+
+    if (error.code === 'UPSTREAM_UNAVAILABLE' || error.code === 'RATE_LIMITED') {
+      box.append(el('p', '你可以稍後重試，或改用手動輸入。'));
+    }
+
+    var fields = error.details && error.details.fields || {};
+
+    Object.keys(fields).forEach(function(key) {
+      var input = Array.from(container.querySelectorAll('[name]')).find(function(n) {
+        return n.name === key;
+      });
+
+      if (input) {
+        var msg = el('span', fields[key], 'field-error');
+        msg.id = 'err-' + ClientCore.makeRequestId();
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', msg.id);
+        input.parentNode.append(msg);
+      }
+    });
+
+    container.append(box);
+    return box;
+  }
+
+  function bind(form, fn, payload, options) {
+    var submit = el('button', options && options.label || '儲存', 'primary');
+    submit.type = 'submit';
+    form.append(submit);
+    ['input', 'change'].forEach(function(type) {
+      form.addEventListener(type, function() {
+        form.dataset.dirty = 'true';
+      });
+    });
+
+    form.addEventListener('submit', async function(event) {
+      event.preventDefault();
+      clearErrors(form);
+      var input;
+
+      try {
+        input = payload();
+      } catch (error) {
+        showError(form, {
+          error: {
+            message: error.message
+          }
+        });
+
+        return;
+      }
+
+      if (input == null) {
+        return;
+      }
+
+      var opts = Object.assign({}, options || {}, {
+        button: submit
+      });
+
+      if (typeof opts.expectedVersion === 'function') {
+        opts.expectedVersion = opts.expectedVersion();
+      }
+
+      var r = await api.call(fn, input, opts);
+
+      if (!r.ok) {
+        showError(form, r, options && options.reload);
+        if (options && options.onError) {
+          options.onError(r);
+        }
+        return;
+      }
+
+      form.dataset.dirty = '';
+      toast(options && options.success || '已儲存');
+
+      if (options && options.onSuccess) {
+        await options.onSuccess(r.data);
+      } else {
+        await render();
+      }
+    });
+
+    return submit;
+  }
+
+  function errorState(host, r, retry) {
+    host.replaceChildren();
+    var box = el('section', null, 'state error-state');
+    box.append(el('h2', r.error.code === 'FORBIDDEN' ? '權限不足' : '暫時無法載入'), el('p',
+      r.error.message));
+
+    if (r.error.details && r.error.details.reason === 'SETUP_REQUIRED') {
+      box.append(el('p', '請管理者先到 Apps Script 執行 setupSpreadsheet。'));
+    }
+
+    box.append(button('重新載入', retry || render));
+    host.append(box);
+  }
+
+  function empty(host, message, action, label) {
+    var box = el('section', null, 'state');
+    box.append(icon('inventory'), el('h2', message));
+
+    if (action) {
+      box.append(button(label || '新增一筆', action, 'primary'));
+    }
+
+    host.append(box);
+  }
+
+  function heading(host, title, subtitle) {
+    var row = el('div', null, 'page-head');
+    var text = el('div');
+    text.append(el('h1', title));
+
+    if (subtitle) {
+      text.append(el('p', subtitle));
+    }
+
+    row.append(text);
+    host.append(row);
+    return row;
+  }
+
+  function card(host, title) {
+    var box = el('section', null, 'card');
+
+    if (title) {
+      box.append(el('h2', title));
+    }
+
+    host.append(box);
+    return box;
+  }
+
+  function routeFromLocation() {
+    return location.hash.replace(/^#\/?/, '').split('?')[0] || 'home';
+  }
+
+  function allowedPage(page) {
+    return typeof page === 'string' && Object.prototype.hasOwnProperty.call(pageNames, page) ? page : '';
+  }
+
+  function navigate(page, replace) {
+    if (!allowedPage(page) || !views[page]) {
+      page = 'home';
+    }
+
+    if (dirty && !window.confirm('入庫草稿尚未儲存，確定離開嗎？')) {
+      if (typeof google !== 'undefined' && google.script && google.script.history) {
+        google.script.history.replace({
+          page: current
+        }, {
+          page: current
+        }, current);
+      } else {
+        history.replaceState(null, '', '#' + current);
+      }
+
+      return;
+    }
+
+    dirty = false;
+    current = page;
+
+    if (typeof google !== 'undefined' && google.script && google.script.history) {
+      try {
+        google.script.history[replace ? 'replace' : 'push']({
+          page: page
+        }, {
+          page: page
+        }, page);
+      } catch (e) {
+        location.hash = page;
+      }
+    } else if (location.hash !== '#' + page) {
+      if (replace) {
+        history.replaceState(null, '', '#' + page);
+      } else {
+        history.pushState(null, '', '#' + page);
+      }
+    }
+
+    render();
+  }
+
+  function nav() {
+    var desktop = document.getElementById('desktop-nav');
+    var bottom = document.getElementById('bottom-nav');
+    desktop.replaceChildren();
+    bottom.replaceChildren();
+
+    function navButton(page, mobile) {
+      var b = button('', function() { navigate(page); }, 'nav-' + page);
+      b.setAttribute('aria-label', page === 'intake' ? '新增入庫' : pageNames[page]);
+      if (page === current) {
+        b.setAttribute('aria-current', 'page');
+      }
+      b.append(icon(page), el('span', pageNames[page], mobile ? 'sr-only' : ''));
+      return b;
+    }
+
+    Object.keys(pageNames).forEach(function(page) {
+      if (page !== 'admin' || boot.me.role === 'admin') {
+        desktop.append(navButton(page, false));
+      }
+    });
+    ['home', 'inventory', 'intake', 'shopping'].forEach(function(page) {
+      bottom.append(navButton(page, true));
+    });
+    var moreNav = el('details', null, 'more-nav');
+    var summary = el('summary');
+    summary.setAttribute('aria-label', '更多分頁');
+    if (['tasks', 'assets', 'admin'].includes(current)) {
+      summary.setAttribute('aria-current', 'page');
+    }
+    summary.append(icon('more'), el('span', '更多', 'sr-only'));
+    var panel = el('div', null, 'more-panel');
+    ['tasks', 'assets', 'admin'].forEach(function(page) {
+      if (page !== 'admin' || boot.me.role === 'admin') {
+        panel.append(navButton(page, false));
+      }
+    });
+    moreNav.append(summary, panel);
+    moreNav.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') {
+        moreNav.open = false;
+        summary.focus();
+      }
+    });
+    bottom.append(moreNav);
+  }
+
+  async function render(onlyCache) {
+    cachedOnly = onlyCache === true;
+    updateNotice = null;
+    var host = document.getElementById('main');
+    var token = ++epoch;
+
+    if (!boot) {
+      return;
+    }
+
+    if (current === 'admin' && boot.me.role !== 'admin') {
+      navigate('home', true);
+      toast('這個網址只有管理員能用', null, 'error');
+      return;
+    }
+
+    document.getElementById('admin-context').hidden = current !== 'admin';
+    nav();
+    document.getElementById('refresh').hidden = current === 'home';
+    // 快取命中會在同一個畫面更新週期完成；首次才顯示骨架。
+    skeleton(host);
+
+    var stage = el('div');
+
+    try {
+      await views[current](stage, function() {
+        return token === epoch;
+      });
+
+      if (token === epoch) {
+        host.replaceChildren(...stage.childNodes);
+      }
+    } catch (error) {
+      if (token === epoch) {
+        errorState(host, {
+          error: {
+            code: 'INTERNAL_ERROR',
+            message: '頁面未能載入，請更新畫面後再試'
+          }
+        });
+        console.error('View rendering failed', error);
+      }
+    }
+  }
+
+  function previewKey(email) {
+    return 'household:viewAs:' + email;
+  }
+
+  function previewBanner() {
+    var banner = document.getElementById('view-as-banner');
+    banner.replaceChildren();
+    banner.hidden = !boot || boot.me.actualRole !== 'admin' || boot.me.role !== 'member';
+    if (!banner.hidden) {
+      banner.append(el('span', '正在用家人視角預覽 ·'), button('切回管理員', function() {
+        return switchViewAs('');
+      }));
+    }
+  }
+
+  async function switchViewAs(value) {
+    if (!boot || (boot.me.actualRole || boot.me.role) !== 'admin') {
+      return;
+    }
+    if (hasEdits() && !window.confirm('切換視角會清除尚未儲存的輸入，要繼續嗎？')) {
+      return;
+    }
+    try {
+      if (value === 'member') {
+        sessionStorage.setItem(previewKey(boot.me.email), 'member');
+      } else {
+        sessionStorage.removeItem(previewKey(boot.me.email));
+      }
+    } catch (error) {
+      toast('無法保存預覽狀態，重新整理後需再次切換', null, 'error');
+    }
+    return start(value);
+  }
+
+  function avatarMenu() {
+    var avatar = el('span', Array.from(boot.me.displayName || '家')[0], 'avatar');
+    avatar.setAttribute('aria-label', boot.me.displayName);
+    if (boot.me.role !== 'admin') {
+      return avatar;
+    }
+    var menu = el('details', null, 'avatar-menu');
+    var summary = el('summary');
+    summary.setAttribute('aria-label', boot.me.displayName + '，帳號選單');
+    summary.append(avatar);
+    var panel = el('div', null, 'avatar-panel');
+    panel.append(button('切換成家人視角', function() {
+      return switchViewAs('member');
+    }));
+    menu.append(summary, panel);
+    menu.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') {
+        menu.open = false;
+        summary.focus();
+      }
+    });
+    return menu;
+  }
+
+  async function start(requestedView) {
+    var explicitView = requestedView === 'member' || requestedView === '';
+    var generation = ++bootstrapGeneration;
+    epoch++;
+    var host = document.getElementById('main');
+    boot = null;
+    previewBanner();
+    document.getElementById('admin-context').hidden = true;
+    api.setViewAs(explicitView ? requestedView : '');
+    if (api.setIdentity) {
+      api.setIdentity('');
+    }
+    skeleton(host);
+    document.getElementById('household-name').textContent = '家的日常';
+    document.getElementById('desktop-nav').replaceChildren();
+    document.getElementById('bottom-nav').replaceChildren();
+    var r = await api.call('getBootstrap', {});
+
+    if (generation !== bootstrapGeneration) {
+      return;
+    }
+
+    if (!r.ok) {
+      if (r.error.code === 'UNAUTHENTICATED') {
+        r.error.message = ClientCore.AUTH_MESSAGE;
+      }
+
+      if (r.error.code === 'FORBIDDEN') {
+        r.error.message = '你不是這個家庭的成員，請聯絡管理者把你的 Google 帳號加入成員';
+      }
+
+      document.getElementById('identity').textContent = '尚未確認身分';
+      errorState(host, r, start);
+      return;
+    }
+
+    // 首次先確認真實帳號，再讀該信箱的分頁狀態；降權 bootstrap 完成前不渲染或預抓。
+    if (!explicitView && r.data.me.actualRole === 'admin') {
+      var savedView = '';
+      try {
+        savedView = sessionStorage.getItem(previewKey(r.data.me.email));
+      } catch (error) {
+        toast('無法讀取預覽狀態，請重新切換視角', null, 'error');
+      }
+      if (savedView === 'member') {
+        return start('member');
+      }
+    }
+    boot = r.data;
+    previewBanner();
+    if (api.setIdentity) {
+      api.setIdentity(boot.me.email || boot.me.memberId);
+      api.remember('getBootstrap', {}, r);
+    }
+    searchState = {};
+    dirty = false;
+    document.getElementById('household-name').textContent = boot.household.name;
+    document.getElementById('identity').textContent =
+      boot.me.displayName;
+    current = allowedPage(document.body.getAttribute('data-initial-page')) || allowedPage(routeFromLocation()) || 'home';
+
+    if (typeof google !== 'undefined' && google.script.url && google.script.url.getLocation) {
+      var initial = await new Promise(function(resolve) {
+        google.script.url.getLocation(resolve);
+      });
+
+      if (generation !== bootstrapGeneration) {
+        return;
+      }
+
+      current = allowedPage(initial.parameter && initial.parameter.page) || allowedPage(initial.hash) || current;
+    }
+
+    if (!views[current]) {
+      current = 'home';
+    }
+
+    if (google.script.history && google.script.history.setChangeHandler) {
+      google.script.history.setChangeHandler(function(e) {
+        var page = allowedPage(e.state && e.state.page) || allowedPage(e.location && e.location.parameter &&
+          e.location.parameter.page) || allowedPage(e.location && e.location.hash) || 'home';
+        navigate(page, true);
+      });
+    }
+
+    render();
+    if (api.read) {
+      api.call('getHome', {scope: 'all'});
+      api.call('listProducts', {});
+      api.call('listShopping', {status: 'all'});
+    }
+  }
+
+  function state(page, defaults) {
+    return searchState[page] || (searchState[page] = Object.assign({}, defaults || {}));
+  }
+
+  function memberName(id) {
+    var m = boot.members.find(function(x) {
+      return x.memberId === id;
+    });
+
+    return m ? m.displayName : '未認領';
+  }
+
+  function locationName(id) {
+    var x = boot.settings.locations.find(function(x) {
+      return x.id === id;
+    });
+
+    return x ? x.name : '未填';
+  }
+
+  function categoryName(id) {
+    var x = boot.settings.categories.find(function(x) {
+      return x.id === id;
+    });
+
+    return x ? x.name : '未填';
+  }
+
+  function tabbar(host, items, value, onChange) {
+    var box = el('div', null, 'tabs');
+
+    items.forEach(function(x) {
+      var b = button(x.name, function() {
+        onChange(x.id);
+      });
+
+      b.setAttribute('aria-pressed', String(x.id === value));
+      box.append(b);
+    });
+
+    host.append(box);
+    return box;
+  }
+
+  async function act(host, fn, payload, version, buttonNode, key) {
+    var r = await api.call(fn, payload, {
+      expectedVersion: version,
+      button: buttonNode,
+      formKey: key || fn + ':' + JSON.stringify(payload)
+    });
+
+    if (!r.ok) {
+      showError(host, r);
+      return r;
+    }
+
+    toast('操作完成');
+    await render();
+    return r;
+  }
+
+  function quickControls(host, product, onChange, consumeOnly) {
+    var actions = el('div', null, 'actions quick-actions');
+    var count = el('strong', product.physicalQty + ' ' + product.unit, 'quantity');
+    host.append(actions);
+    if (consumeOnly) {
+      count.classList.add('sr-only');
+      host.append(count);
+    }
+    var busy = false;
+
+    async function change(increase) {
+      if (busy) {
+        return;
+      }
+      var batch = ClientCore.quickBatch(product, increase);
+      if (!batch) {
+        toast('先幫這個物品入庫吧');
+        return;
+      }
+      busy = true;
+      minus.disabled = true;
+      plus.disabled = true;
+      clearErrors(host);
+      var before = Number(product.physicalQty);
+      var delta = increase ? 1 : -1;
+      count.textContent = (before + delta) + ' ' + product.unit;
+      count.classList.add('quantity-changed');
+      var r = await api.call(increase ? 'adjustBatch' : 'consumeBatch', increase ? {
+        batchId: batch.batchId,
+        newQuantity: Number(batch.quantity) + 1
+      } : {
+        batchId: batch.batchId,
+        quantity: 1
+      }, {
+        expectedVersion: Number(batch.version),
+        formKey: 'quick:' + batch.batchId + ':' + increase
+      });
+
+      if (!r.ok) {
+        count.textContent = before + ' ' + product.unit;
+        if (r.error.code === 'CONFLICT') {
+          var fresh = await api.call('getProduct', {productId: product.productId});
+          if (fresh.ok) {
+            Object.assign(product, fresh.data);
+            count.textContent = product.physicalQty + ' ' + product.unit;
+            showError(host, {error: {message: '家人剛更新了數量，已取得最新資料，請再按一次'}});
+          } else {
+            showError(host, fresh);
+          }
+        } else {
+          showError(host, r);
+        }
+      } else {
+        product.physicalQty = before + delta;
+        if (batch.expiryStatus !== 'expired') {
+          product.availableQty = Number(product.availableQty) + delta;
+        }
+        Object.assign(batch, r.data);
+        var requestId = r.meta.requestId;
+        toast(increase ? '已加 1' : '已用掉 1', async function() {
+          // 使用既有沖銷 API；由請求編號找到自己的操作，不猜測紀錄。
+          var history = await api.call('listAudit', {limit: 200});
+          if (!history.ok) {
+            toast('找不到這次操作：' + history.error.message, null, 'error');
+            return;
+          }
+          var operation = history.data.find(function(row) {
+            return row.requestId === requestId && row.actorId === boot.me.memberId;
+          });
+          if (!operation) {
+            toast('找不到這次操作，請到物品的操作紀錄確認', null, 'error');
+            return;
+          }
+          var reversed = await api.call('reverseOperation', {operationId: operation.operationId}, {
+            formKey: 'reverse:' + operation.operationId
+          });
+          if (!reversed.ok) {
+            toast('復原未完成：' + reversed.error.message, null, 'error');
+            return;
+          }
+          toast('已復原');
+          render();
+        });
+      }
+      if (onChange) {
+        onChange();
+      }
+      busy = false;
+      minus.disabled = !ClientCore.quickBatch(product, false) ||
+        Number(ClientCore.quickBatch(product, false).quantity) < 1;
+      plus.disabled = !ClientCore.quickBatch(product, true);
+      setTimeout(function() {
+        count.classList.remove('quantity-changed');
+      }, 650);
+    }
+
+    var minus = button(consumeOnly ? '用掉 1' : '−', function() { change(false); }, 'primary');
+    var plus = button('+', function() { change(true); });
+    minus.setAttribute('aria-label', '用掉 1（' + product.name + '）');
+    plus.setAttribute('aria-label', '加 1（' + product.name + '）');
+    minus.disabled = !ClientCore.quickBatch(product, false) ||
+      Number(ClientCore.quickBatch(product, false).quantity) < 1;
+    plus.disabled = !ClientCore.quickBatch(product, true);
+    actions.append(minus);
+    if (!consumeOnly) {
+      actions.append(count, plus);
+    }
+    return actions;
+  }
+
+  function preferences(value) {
+    var key = 'household:intake:' + (boot.me.email || boot.me.memberId);
+    try {
+      if (value) {
+        localStorage.setItem(key, JSON.stringify(value));
+        return value;
+      }
+      return JSON.parse(localStorage.getItem(key) || '{}');
+    } catch (error) {
+      return {};
+    }
+  }
+
+  window.addEventListener('beforeunload', function(e) {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  window.addEventListener('popstate', function() {
+    if (typeof google === 'undefined' || !google.script || !google.script.history) {
+      navigate(routeFromLocation(), true);
+    }
+  });
+
+  window.addEventListener('hashchange', function() {
+    if (typeof google === 'undefined' || !google.script || !google.script.history) {
+      navigate(routeFromLocation(), true);
+    }
+  });
+
+  document.getElementById('refresh').addEventListener('click', function() {
+    if (dirty && !window.confirm('入庫草稿尚未儲存，確定更新畫面嗎？')) {
+      return;
+    }
+
+    dirty = false;
+
+    if (!boot) {
+      start();
+    } else {
+      if (api.clear) {
+        api.clear();
+      }
+      render();
+    }
+  });
+
+  ['input', 'change'].forEach(function(type) {
+    document.getElementById('main').addEventListener(type, function(event) {
+      var form = event.target.closest('form');
+      if (form) {
+        form.dataset.dirty = 'true';
+      }
+    });
+  });
+
+  var refreshButton = document.getElementById('refresh');
+  document.getElementById('home-link').addEventListener('click', function(event) {
+    event.preventDefault();
+    navigate('home');
+  });
+  refreshButton.replaceChildren(icon('refresh'));
+  refreshButton.setAttribute('aria-label', '更新資料');
+  refreshButton.setAttribute('title', '更新資料');
+
+  return {
+    views: views,
+    avatarMenu: avatarMenu,
+    icon: icon,
+    quickControls: quickControls,
+    preferences: preferences,
+    more: more,
+    read: read,
+    hasEdits: hasEdits,
+    el: el,
+    button: button,
+    field: field,
+    values: values,
+    badge: badge,
+    toast: toast,
+    showError: showError,
+    clearErrors: clearErrors,
+    bind: bind,
+    errorState: errorState,
+    empty: empty,
+    heading: heading,
+    card: card,
+    navigate: navigate,
+    render: render,
+    start: start,
+    state: state,
+    memberName: memberName,
+    locationName: locationName,
+    categoryName: categoryName,
+    tabbar: tabbar,
+    act: act,
+
+    updateBootstrap: function(data) {
+      boot = data;
+      document.getElementById('household-name').textContent = boot.household.name;
+      document.getElementById('identity').textContent = boot.me.displayName;
+    },
+
+    boot: function() {
+      return boot;
+    },
+
+    dirty: function(v) {
+      if (v !== undefined) {
+        dirty = v;
+      }
+
+      return dirty;
+    }
+  };
+})();
+</script>

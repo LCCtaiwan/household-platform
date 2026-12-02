@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>設定分類</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&amp;family=Outfit:wght@600;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D1B2F}a:hover{color:#4B4870}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFBF5; font-family: 'Noto Sans TC', sans-serif; color: #1D1B2F; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 28px 22px 0; display: flex; flex-direction: column; gap: 16px; flex-grow: 1; min-height: 0">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 27px; font-weight: 900; letter-spacing: -0.5px">東西怎麼分類</span>
+      <span style="font-size: 15px; font-weight: 500; color: #6A6680">點一下提醒天數就能改，不用懂程式。</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 2px solid #1D1B2F; border-radius: 20px; padding: 12px 12px 12px 14px; display: flex; align-items: center; gap: 12px">
+          <div style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; background: {{c.tile}}"></div>
+          <div style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0">
+            <span style="font-size: 17px; font-weight: 900">{{c.name}}</span>
+            <span style="font-size: 13px; font-weight: 500; color: #6A6680">到期前 {{c.days}} 天提醒我</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 2px">
+            <button aria-label="少一天" onClick="{{c.less}}" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #1D1B2F; background: #FFFFFF; color: #1D1B2F; font-size: 20px; font-weight: 700">−</button>
+            <span style="min-width: 36px; text-align: center; font-family: Outfit, sans-serif; font-size: 20px; font-weight: 800">{{c.days}}</span>
+            <button aria-label="多一天" onClick="{{c.more}}" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #1D1B2F; color: #FFFBF5; font-size: 20px; font-weight: 700">+</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <button onClick="{{addCat}}" style="height: 56px; border-radius: 20px; border: 2px dashed #1D1B2F; background: transparent; color: #1D1B2F; font-size: 16px; font-weight: 700">＋ 新增一種分類</button>
+
+    <span style="font-size: 18px; font-weight: 900; margin-top: 4px">東西放哪裡</span>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <span style="height: 44px; padding: 0 16px; border-radius: 999px; background: #6FE3B8; color: #0A3D2C; font-size: 15px; font-weight: 700; display: flex; align-items: center">冰箱</span>
+      <span style="height: 44px; padding: 0 16px; border-radius: 999px; background: #FFD447; color: #4A3600; font-size: 15px; font-weight: 700; display: flex; align-items: center">儲藏櫃</span>
+      <span style="height: 44px; padding: 0 16px; border-radius: 999px; background: #C2B8FF; color: #221A5C; font-size: 15px; font-weight: 700; display: flex; align-items: center">藥箱</span>
+      <span style="height: 44px; padding: 0 16px; border-radius: 999px; background: #FF8A73; color: #3D0E06; font-size: 15px; font-weight: 700; display: flex; align-items: center">浴室</span>
+      <button style="height: 44px; padding: 0 16px; border-radius: 999px; border: 2px dashed #1D1B2F; background: transparent; color: #1D1B2F; font-size: 15px; font-weight: 700">＋ 新地方</button>
+    </div>
+  </div>
+
+  <nav aria-label="主要分頁" style="margin: 14px 16px 18px; background: #1D1B2F; border-radius: 26px; padding: 8px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Main.dc.html" aria-label="首頁" style="width: 56px; height: 52px; color: #CFCBE6; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"></path><path d="M10 20v-5h4v5"></path></svg></a>
+    <a href="Inventory.dc.html" aria-label="物品" style="width: 56px; height: 52px; color: #CFCBE6; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M4 10h16M10 14h4"></path></svg></a>
+    <a href="Inventory.dc.html" aria-label="新增入庫" style="width: 60px; height: 52px; border-radius: 18px; background: #FF8A73; color: #3D0E06; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="Main.dc.html" aria-label="購物" style="width: 56px; height: 52px; color: #CFCBE6; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.5 11h-11z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg></a>
+    <a href="Admin.dc.html" aria-label="設定" style="width: 56px; height: 52px; border-radius: 18px; background: #FFD447; color: #1D1B2F; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      cats: [
+        { name: '食品', days: 7, tile: '#FF8A73' },
+        { name: '日用品', days: 30, tile: '#FFD447' },
+        { name: '藥品', days: 30, tile: '#C2B8FF' }
+      ]
+    };
+  }
+  renderVals() {
+    var cats = this.state.cats;
+    var change = (i, d) => {
+      var next = cats.map((c, j) => j === i ? Object.assign({}, c, { days: Math.min(365, Math.max(1, c.days + d)) }) : c);
+      this.setState({ cats: next });
+    };
+    return {
+      cats: cats.map((c, i) => Object.assign({}, c, {
+        less: () => change(i, -1),
+        more: () => change(i, 1)
+      })),
+      addCat: () => this.setState({ cats: cats.concat([{ name: '寵物用品', days: 14, tile: '#6FE3B8' }]) })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<script>
+App.views.tasks = async function(host) {
+  var state = App.state('tasks', {
+    filter: 'all'
+  });
+
+  var r = await App.read('listTasks', {
+    filter: state.filter
+  });
+
+  if (!r.ok) {
+    App.errorState(host, r);
+    return;
+  }
+
+  var head = App.heading(host, '家庭待辦', '一起分工，輕鬆完成。');
+
+  head.append(App.button('家電與保養', function() {
+    App.navigate('assets');
+  }));
+
+  App.tabbar(host, [{
+    id: 'all',
+    name: '全部'
+  }, {
+    id: 'mine',
+    name: '我的'
+  }, {
+    id: 'done',
+    name: '已完成'
+  }], state.filter, function(id) {
+    state.filter = id;
+    App.render();
+  });
+
+  var add = App.el('details', null, 'card details');
+  add.append(App.el('summary', '新增家庭待辦'));
+  host.append(add);
+  var f = App.el('form');
+  add.append(f);
+  var title = App.field(f, 'title', '待辦名稱', '');
+  var date = App.field(f, 'dueDate', '到期日', '', 'date');
+
+  App.field(f, 'assigneeId', '負責人', '', 'select', [{
+    id: '',
+    name: '暫不指派'
+  }].concat(App.boot().members.map(function(m) {
+    return {
+      id: m.memberId,
+      name: m.displayName
+    };
+  })));
+
+  var freq = App.field(f, 'frequency', '重複週期', '', 'select', [{
+    id: '',
+    name: '不重複'
+  }, {
+    id: 'daily',
+    name: '每日'
+  }, {
+    id: 'weekly',
+    name: '每週'
+  }, {
+    id: 'monthly',
+    name: '每月'
+  }]);
+
+  var interval = App.field(f, 'interval', '週期間隔', 1, 'number');
+
+  App.bind(f, 'createTask', function() {
+    var p = App.values(f);
+
+    return {
+      title: p.title,
+      dueDate: p.dueDate,
+      assigneeId: p.assigneeId,
+      taskType: 'chore',
+
+      recurrenceRule: freq.value ? {
+        frequency: freq.value,
+        interval: Number(interval.value)
+      } : null
+    };
+  }, {
+    formKey: 'task-create'
+  });
+
+  if (!r.data.length) {
+    App.empty(host, '目前沒有待辦', function() {
+      add.open = true;
+      title.focus();
+    }, '新增待辦');
+
+    return;
+  }
+
+  r.data.forEach(function(task) {
+    var c = App.card(host);
+
+    c.append(
+      App.el('h2', task.title),
+      App.badge(task.status),
+      App.el('p',
+        '期限：' + ClientCore.formatDate(task.dueDate) + ' · ' + App.memberName(task.assigneeId),
+        'muted')
+    );
+
+    if (task.taskType === 'maintenance') {
+      c.append(App.el('p', '設備保養；完成後會建立下一次待辦。', 'muted'));
+    }
+
+    var actions = App.el('div', null, 'actions');
+    var panel = App.el('div');
+    c.append(actions, panel);
+
+    if (task.status === 'open') {
+      var claim = App.button('認領', function() {
+        App.act(c, 'claimTask', {
+          taskId: task.taskId
+        }, task.version, claim);
+      });
+
+      actions.append(claim);
+    }
+
+    if (task.status === 'open' || task.status === 'in_progress') {
+      actions.append(App.button('登記完成', function() {
+        panel.replaceChildren();
+        var f = App.el('form');
+        panel.append(f);
+
+        if (task.taskType === 'maintenance') {
+          App.field(f, 'completedDate', '實際完成日（空白為今天）', '', 'date');
+          App.field(f, 'note', '保養內容', '', 'textarea');
+        } else {
+          f.append(App.el('p', '確認這項待辦已經完成。'));
+        }
+
+        var version = task.version;
+
+        App.bind(f, 'completeTask', function() {
+          return Object.assign({
+            taskId: task.taskId
+          }, App.values(f));
+        }, {
+          label: '確認完成',
+          formKey: 'task-complete:' + task.taskId,
+
+          expectedVersion: function() {
+            return version;
+          },
+
+          reload: async function() {
+            var fresh = await api.call('listTasks', {
+              filter: 'all'
+            });
+
+            if (fresh.ok) {
+              var t = fresh.data.find(function(t) {
+                return t.taskId === task.taskId;
+              });
+
+              if (t) {
+                version = t.version;
+                App.toast('已取得最新資料');
+              }
+            } else {
+              App.showError(f, fresh);
+            }
+          }
+        });
+      }));
+
+      actions.append(App.button('改期', function() {
+        panel.replaceChildren();
+        var f = App.el('form');
+        panel.append(f);
+        App.field(f, 'newDueDate', '新的到期日', task.dueDate, 'date');
+        var version = task.version;
+
+        App.bind(f, 'rescheduleTask', function() {
+          return Object.assign({
+            taskId: task.taskId
+          }, App.values(f));
+        }, {
+          formKey: 'task-date:' + task.taskId,
+
+          expectedVersion: function() {
+            return version;
+          },
+
+          reload: async function() {
+            var fresh = await api.call('listTasks', {
+              filter: 'all'
+            });
+
+            if (fresh.ok) {
+              var t = fresh.data.find(function(t) {
+                return t.taskId === task.taskId;
+              });
+
+              if (t) {
+                version = t.version;
+                App.toast('已取得最新資料，輸入仍保留');
+              }
+            } else {
+              App.showError(f, fresh);
+            }
+          }
+        });
+      }));
+
+      var cancel = App.button('取消待辦', function() {
+        App.act(c, 'cancelTask', {
+          taskId: task.taskId
+        }, task.version, cancel);
+      }, 'danger');
+
+      actions.append(cancel);
+    } else {
+      var reopen = App.button('重新開啟', function() {
+        App.act(c, 'reopenTask', {
+          taskId: task.taskId
+        }, task.version, reopen);
+      });
+
+      actions.append(reopen);
+    }
+  });
+};
+</script>

@@ -1,0 +1,567 @@
+<script>
+var IntakeUI = (function() {
+  function build(host, products, options) {
+    options = options || {};
+    var shopping = options.shopping;
+    var selected = options.product || null;
+    var version = shopping && shopping.version;
+    var source = 'manual';
+    var boot = App.boot();
+    var s = boot.settings;
+    var last = App.preferences();
+    var lastCategory = s.categories.some(function(x) { return x.id === last.category; }) ? last.category : s.categories[0].id;
+    var lastLocation = s.locations.some(function(x) { return x.id === last.locationId; }) ? last.locationId : s.locations[0].id;
+    var container = App.card(host, shopping ? '確認實際購入內容' : '確認入庫內容');
+    container.classList.add('form-panel');
+    var adapterBox = App.el('div');
+    container.append(adapterBox);
+
+    adapterBox.addEventListener('input', function() {
+      if (!shopping) {
+        App.dirty(true);
+      }
+    });
+
+    adapterBox.addEventListener('change', function() {
+      if (!shopping) {
+        App.dirty(true);
+      }
+    });
+
+    var modes = App.el('div');
+    adapterBox.append(modes);
+
+    App.tabbar(modes, [{
+      id: 'manual',
+      name: '手動輸入'
+    }, {
+      id: 'barcode',
+      name: '條碼查詢'
+    }, {
+      id: 'photo',
+      name: '照片草稿'
+    }], 'manual', function(mode) {
+      Array.from(modes.querySelectorAll('button')).forEach(function(b, i) {
+        b.setAttribute('aria-pressed', String(['manual', 'barcode', 'photo'][i] === mode));
+      });
+
+      barcodePanel.hidden = mode !== 'barcode';
+      photoPanel.hidden = mode !== 'photo';
+    });
+
+    var barcodePanel = App.el('form');
+    barcodePanel.hidden = true;
+    var barcodeInput = App.field(barcodePanel, 'barcode', '商品條碼（8 到 14 位數字）', selected &&
+      selected.barcode || '');
+    barcodeInput.inputMode = 'numeric';
+    var barcodeButton = App.el('button', '查詢商品');
+    barcodeButton.type = 'submit';
+    barcodePanel.append(barcodeButton);
+    adapterBox.append(barcodePanel);
+    var photoPanel = App.el('form');
+    photoPanel.hidden = true;
+    photoPanel.append(App.el('p', '按下「辨識照片」後，所選照片會傳送至 Gemini 辨識商品。請避免拍入家人、地址等私人資訊。', 'muted'));
+
+    var photos = ['包裝照', '效期近照'].map(function(label, i) {
+      var f = App.field(photoPanel, 'photo' + i, label, '', 'file');
+      f.accept='image/*';
+      f.setAttribute('capture','environment');
+      var img = App.el('img');
+      img.className = 'preview';
+      img.alt = label + '預覽';
+      img.hidden = true;
+      f.parentNode.append(img);
+
+      f.addEventListener('change', function() {
+        App.clearErrors(photoPanel);
+        var file = f.files[0];
+
+        if (!file) {
+          img.hidden = true;
+          return;
+        }
+
+        var error = ClientCore.validateImageFile(file, s.photoMaxBytes);
+
+        if (error) {
+          App.showError(photoPanel, {
+            error: {
+              message: error,
+
+              details: {
+                fields: {
+                  ['photo' + i]: error
+                }
+              }
+            }
+          });
+
+          f.value = '';
+          img.hidden = true;
+          return;
+        }
+
+        var reader = new FileReader();
+
+        reader.onload = function() {
+          img.src = reader.result;
+          img.hidden = false;
+        };
+
+        reader.onerror = function() {
+          App.showError(photoPanel, {
+            error: {
+              message: '照片讀取失敗，請重新選擇'
+            }
+          });
+        };
+
+        reader.readAsDataURL(file);
+      });
+
+      return f;
+    });
+
+    var photoButton = App.el('button', '辨識照片');
+    photoButton.type = 'submit';
+    photoPanel.append(photoButton);
+    adapterBox.append(photoPanel);
+    var draftBox = App.el('div');
+    container.append(draftBox);
+    var form = App.el('form');
+    form.noValidate = true;
+    container.append(form);
+    var grid = App.el('div', null, 'form-grid');
+    form.append(grid);
+
+    var extra = App.more(form, '更多');
+    var productSelect = App.field(extra, 'productId', '對應物品', selected ? selected.productId : '',
+      'select', [{
+      id: '',
+      name: '建立新物品'
+    }].concat(products.map(function(p) {
+      return {
+        id: p.productId,
+        name: p.name + '（' + p.unit + '）'
+      };
+    })));
+
+    var name = App.field(grid, 'name', '名稱', selected && selected.name || shopping &&
+      shopping.requestedName || '');
+    var brand = App.field(extra, 'brand', '品牌', selected && selected.brand || '');
+    var model = App.field(extra, 'model', '型號', selected && selected.model || '');
+    var barcode = App.field(extra, 'barcode', '條碼', selected && selected.barcode || '');
+    var category = App.field(grid, 'category', '分類', selected && selected.category ||
+      lastCategory, 'select', s.categories);
+    var unit = App.field(grid, 'unit', '單位', selected && selected.unit || shopping &&
+      shopping.unit || last.unit || '個');
+
+    var min = App.field(
+      extra,
+      'minQuantity',
+      '最低可用庫存（可不填）',
+      selected && selected.minQuantity != null ? selected.minQuantity : '',
+      'number'
+    );
+
+    min.min = '0';
+    name.required = true;
+
+    function selectProduct() {
+      selected = products.find(function(p) {
+        return p.productId === productSelect.value;
+      }) || null;
+
+      [name, brand, model, barcode, category, unit, min].forEach(function(input) {
+        input.disabled = !!selected;
+      });
+
+      if (selected) {
+        name.value = selected.name;
+        brand.value = selected.brand || '';
+        model.value = selected.model || '';
+        barcode.value = selected.barcode || '';
+        category.value = selected.category;
+        unit.value = selected.unit;
+        min.value = selected.minQuantity;
+      }
+    }
+
+    productSelect.addEventListener('change', selectProduct);
+    selectProduct();
+    var lines = App.el('div');
+    form.append(App.el('h3', '放在哪裡'), lines);
+    var rows = [];
+
+    function addLine(values) {
+      values = values || {};
+      var line = App.el('section', null, 'card batch-line');
+      lines.append(line);
+
+      var lineExtra = App.more(line, '更多');
+      var row = {
+        box: line,
+        quantity: App.field(line, 'quantity', '數量', values.quantity || 1, 'number'),
+        expiryDate: App.field(line, 'expiryDate', '有效日期（可不填）', values.expiryDate || '', 'date'),
+        locationId: App.field(line, 'locationId', '位置', values.locationId || lastLocation,
+          'select', s.locations),
+        purchaseDate: App.field(lineExtra, 'purchaseDate', '購入日期（可不填）', values.purchaseDate || '',
+          'date')
+      };
+
+      row.quantity.min = '0.000001';
+
+      var remove = App.button('移除此批次', function() {
+        if (rows.length === 1) {
+          App.toast('請至少保留一個批次');
+          return;
+        }
+
+        rows = rows.filter(function(r) {
+          return r !== row;
+        });
+
+        line.remove();
+
+        if (!shopping) {
+          App.dirty(true);
+        }
+      });
+
+      lineExtra.append(remove);
+      rows.push(row);
+      return row;
+    }
+
+    addLine({
+      quantity: shopping && shopping.quantity || 1
+    });
+
+    form.append(App.button('再加一個批次', function() {
+      addLine();
+
+      if (!shopping) {
+        App.dirty(true);
+      }
+    }));
+
+    form.addEventListener('input', function() {
+      if (!shopping) {
+        App.dirty(true);
+      }
+    });
+
+    form.addEventListener('change', function() {
+      if (!shopping) {
+        App.dirty(true);
+      }
+    });
+
+    function fill(draft, kind) {
+      source = kind;
+      draftBox.replaceChildren();
+      var message = App.el('div', null, 'draft-note');
+
+      message.append(
+        App.el('strong', kind === 'photo' ? 'AI 草稿，需人工確認' : '條碼商品草稿，請確認數量與效期'),
+        App.el('p', '來源：' + (kind === 'photo' ? 'Gemini' : 'Open Food Facts'))
+      );
+
+      if (draft.rawText) {
+        message.append(App.el('pre', draft.rawText, 'raw-text'));
+      }
+
+      if (draft.expiryDateRaw) {
+        message.append(App.el('p', '原始效期文字：' + draft.expiryDateRaw));
+      }
+
+      if (draft.manufactureDateRaw) {
+        message.append(App.el('p', '製造日期文字：' + draft.manufactureDateRaw));
+      }
+
+      if (draft.lotNumber) {
+        message.append(App.el('p', '批號：' + draft.lotNumber));
+      }
+
+      if (draft.needsConfirmation && draft.needsConfirmation.length) {
+        message.append(App.el('p', '辨識資料有缺漏，請逐欄核對。'));
+      }
+
+      draftBox.append(message);
+
+      if (!selected) {
+        if (draft.name) {
+          name.value = draft.name;
+        }
+
+        if (draft.brand) {
+          brand.value = draft.brand;
+        }
+
+        if (draft.unit) {
+          unit.value = draft.unit;
+        }
+
+        if (draft.barcode) {
+          barcode.value = draft.barcode;
+        }
+      }
+
+      if (draft.quantity) {
+        rows[0].quantity.value = draft.quantity;
+      }
+
+      if (draft.expiryDate) {
+        rows[0].expiryDate.value = draft.expiryDate;
+      }
+
+      if (!shopping) {
+        App.dirty(true);
+      }
+    }
+
+    barcodePanel.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      App.clearErrors(barcodePanel);
+      var code = barcodeInput.value.trim();
+
+      if (!selected) {
+        barcode.value = code;
+      }
+
+      var r = await api.call('lookupBarcode', {
+        barcode: code
+      }, {
+        button: barcodeButton,
+        formKey: 'barcode-lookup'
+      });
+
+      if (!r.ok) {
+        App.showError(barcodePanel, r);
+        return;
+      }
+
+      if (!r.data.found) {
+        draftBox.replaceChildren(App.el('p', '查無商品，請手動填寫；條碼已保留。', 'draft-note'));
+        source = 'barcode';
+
+        if (!shopping) {
+          App.dirty(true);
+        }
+
+        return;
+      }
+
+      fill(r.data.draft, 'barcode');
+    });
+
+    photoPanel.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      App.clearErrors(photoPanel);
+
+      var files = photos.map(function(i) {
+        return i.files[0];
+      }).filter(Boolean);
+
+      if (!files.length) {
+        App.showError(photoPanel, {
+          error: {
+            message: '請先選擇包裝照或效期近照'
+          }
+        });
+
+        return;
+      }
+
+      for (var file of files) {
+        var error = ClientCore.validateImageFile(file, s.photoMaxBytes);
+
+        if (error) {
+          App.showError(photoPanel, {
+            error: {
+              message: error
+            }
+          });
+
+          return;
+        }
+      }
+
+      photoButton.disabled = true;
+      photoButton.textContent = '讀取照片…';
+
+      try {
+        var images = await Promise.all(files.map(function(file) {
+          return new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+
+            reader.onload = function() {
+              resolve({
+                mimeType: file.type,
+                base64: String(reader.result).split(',')[1]
+              });
+            };
+
+            reader.onerror = function() {
+              reject(Error('照片讀取失敗，請重新選擇'));
+            };
+
+            reader.readAsDataURL(file);
+          });
+        }));
+
+        photoButton.disabled = false;
+        photoButton.textContent = '辨識照片';
+
+        var r = await api.call('parseImageDraft', {
+          images: images
+        }, {
+          button: photoButton,
+          formKey: 'photo-draft'
+        });
+
+        if (!r.ok) {
+          App.showError(photoPanel, r);
+          return;
+        }
+
+        fill(r.data, 'photo');
+      } catch (error) {
+        App.showError(photoPanel, {
+          error: {
+            message: '照片讀取失敗，請重新選擇'
+          }
+        });
+      } finally {
+        photoButton.disabled = false;
+        photoButton.textContent = '辨識照片';
+      }
+    });
+
+    App.bind(form, shopping ? 'confirmPurchase' : 'confirmIntake', function() {
+      var p = {
+        name: name.value,
+        brand: brand.value,
+        model: model.value,
+        barcode: barcode.value,
+        category: category.value,
+        unit: unit.value,
+        minQuantity: min.value
+      };
+
+      var batches = rows.map(function(row) {
+        return {
+          quantity: row.quantity.value,
+          expiryDate: row.expiryDate.value,
+          locationId: row.locationId.value,
+          purchaseDate: row.purchaseDate.value
+        };
+      });
+
+      var errors = {};
+
+      batches.forEach(function(b) {
+        Object.assign(errors, ClientCore.validateFields(Object.assign({}, p, b)));
+      });
+
+      if (Object.keys(errors).length) {
+        App.showError(form, {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: '請先修正下方欄位',
+
+            details: {
+              fields: errors
+            }
+          }
+        });
+
+        return null;
+      }
+
+      var payload = {
+        batches: batches,
+        source: source
+      };
+
+      if (selected) {
+        payload.productId = selected.productId;
+      } else {
+        payload.product = p;
+      }
+
+      if (shopping) {
+        payload.shoppingId = shopping.shoppingId;
+      }
+
+      return payload;
+    }, {
+      label: shopping ? '確認買回並入庫' : '確認入庫',
+      formKey: shopping ? 'purchase:' + shopping.shoppingId : 'intake-confirm',
+
+      expectedVersion: function() {
+        return version;
+      },
+
+      reload: async function(details) {
+        if (shopping) {
+          var r = await api.call('listShopping', {
+            status: 'all'
+          });
+
+          if (!r.ok) {
+            App.showError(form, r);
+            return;
+          }
+
+          var row = r.data.find(function(x) {
+            return x.shoppingId === shopping.shoppingId;
+          });
+
+          if (row) {
+            version = row.version;
+            App.toast('已取得最新資料，請核對後再送出');
+          }
+        }
+      },
+
+      onSuccess: async function() {
+        App.preferences({category: category.value, unit: unit.value, locationId: rows[0].locationId.value});
+        App.dirty(false);
+
+        if (options.onSuccess) {
+          await options.onSuccess();
+        } else {
+          App.navigate('inventory');
+        }
+      }
+    });
+
+    return form;
+  }
+
+  return {
+    build: build
+  };
+})();
+
+App.views.intake = async function(host) {
+  var r = await App.read('listProducts', {});
+
+  if (!r.ok) {
+    App.errorState(host, r);
+    return;
+  }
+
+  App.heading(host, '把物品帶回家', '填個名稱，就能開始入庫。');
+  var state = App.state('intake');
+
+  var product = r.data.find(function(p) {
+    return p.productId === state.productId;
+  });
+
+  IntakeUI.build(host, r.data, {
+    product: product
+  });
+};
+</script>

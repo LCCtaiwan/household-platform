@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>智慧家庭管理平台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Google 試算表加 Apps Script 的家庭管理網頁，給老師拿來做 GAS 教材。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Outfit:wght@600;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* 版面概念：冰箱門。模組是磁鐵，依賴關係寫在磁鐵上；沿用網頁本身的磁鐵風色票。 */
+:root {
+  --paper: #FFFBF5; --card: #FFFFFF; --ink: #1D1B2F; --muted: #6A6680; --line: #1D1B2F;
+  --coral: #FF8A73; --coral-ink: #3D0E06;
+  --yellow: #FFD447; --yellow-ink: #4A3600;
+  --mint: #6FE3B8; --mint-ink: #0A3D2C;
+  --lavender: #C2B8FF; --lavender-ink: #221A5C;
+  --door: #F3EEE4; --code-bg: #1D1B2F; --code-fg: #F3EEFF; --code-dim: #9C97B8; --code-key: #FFD447;
+  --shadow: 0 2px 0 var(--line);
+  --f-display: "Outfit", "Noto Sans TC", system-ui, sans-serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --r: 22px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #15131F; --card: #211E2E; --ink: #F3EEFF; --muted: #A9A4C2; --line: #F3EEFF;
+  --door: #1C1929; --code-bg: #0E0C16; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #15131F; --card: #211E2E; --ink: #F3EEFF; --muted: #A9A4C2; --line: #F3EEFF;
+  --door: #1C1929; --code-bg: #0E0C16; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 17px/1.75 var(--f-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 8px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 900; line-height: 1.2; text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(28px, 4.2vw, 40px); }
+h3 { font-size: 20px; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 38em; }
+section { padding-block: clamp(56px, 9vw, 96px); }
+.eyebrow { font: 800 13px/1 var(--f-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.head { display: grid; gap: 14px; margin-bottom: 36px; max-width: 46em; }
+
+/* Hero */
+.hero { padding-block: clamp(40px, 7vw, 80px) clamp(48px, 8vw, 88px); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.hero h1 { font-size: clamp(36px, 5.6vw, 62px); letter-spacing: -.01em; word-break: keep-all; }
+.hero h1 .hl { background: linear-gradient(transparent 58%, var(--yellow) 58% 92%, transparent 92%); padding-inline: .06em; color: var(--ink); }
+.hero .lede { font-size: 19px; margin-top: 20px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 2px solid var(--line); border-radius: 999px; font: 800 16px/1 var(--f-body); text-decoration: none; background: var(--card); color: var(--ink); box-shadow: var(--shadow); transition: transform .15s; }
+.btn.primary { background: var(--yellow); color: var(--yellow-ink); border-color: var(--yellow-ink); box-shadow: 0 2px 0 var(--yellow-ink); }
+.btn:hover { transform: translateY(-2px); }
+.phones { position: relative; height: clamp(380px, 46vw, 520px); }
+.phone { position: absolute; width: 46%; border: 3px solid var(--line); border-radius: 30px; overflow: hidden; background: #FFFBF5; box-shadow: 0 3px 0 var(--line); }
+.phone img { display: block; width: 100%; height: auto; }
+.phone.p1 { left: 0; top: 6%; transform: rotate(-5deg); z-index: 2; }
+.phone.p2 { left: 28%; top: 0; transform: rotate(2deg); z-index: 3; }
+.phone.p3 { right: 0; top: 10%; transform: rotate(6deg); z-index: 1; }
+.pin { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); top: -8px; left: calc(50% - 11px); z-index: 4; }
+
+/* 這份給誰 */
+.door { background: var(--door); }
+.get { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px; }
+.get li { list-style: none; background: var(--card); border: 2px solid var(--line); border-radius: var(--r); padding: 20px 20px 22px; display: grid; gap: 6px; align-content: start; }
+.get b { font: 800 17px/1.4 var(--f-body); }
+.get span { color: var(--muted); font-size: 15px; line-height: 1.6; }
+.get ul { padding: 0; margin: 0; display: contents; }
+
+/* 模組磁鐵 */
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 14px; color: var(--muted); margin-bottom: 22px; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--line); vertical-align: -2px; margin-right: 6px; }
+.magnets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 20px; }
+.mag { position: relative; border-radius: var(--r); padding: 20px 20px 18px; display: grid; gap: 8px; align-content: start; border: 2px solid transparent; transition: transform .2s; }
+.mag:nth-child(3n+1) { transform: rotate(-1.2deg); }
+.mag:nth-child(3n+2) { transform: rotate(.8deg); }
+.mag:nth-child(3n) { transform: rotate(-.4deg); }
+.mag:hover { transform: rotate(0) translateY(-3px); }
+.mag h3 { font-size: 19px; }
+.mag p { font-size: 15px; line-height: 1.6; }
+.mag .files { font: 500 12.5px/1.6 var(--f-mono); opacity: .85; overflow-wrap: anywhere; }
+.mag .needs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.mag .needs span { font: 700 12.5px/1 var(--f-body); padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.55); }
+.mag .needs span.none { background: transparent; border: 1.5px dashed currentColor; }
+.base { background: var(--lavender); color: var(--lavender-ink); }
+.core { background: var(--yellow); color: var(--yellow-ink); }
+.collab { background: var(--mint); color: var(--mint-ink); }
+.ext { background: var(--coral); color: var(--coral-ink); }
+.note { margin-top: 28px; padding: 18px 22px; border: 2px dashed var(--line); border-radius: var(--r); max-width: 46em; }
+
+/* 教學卡範例 */
+.card-demo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; align-items: start; }
+.tcard { background: var(--card); border: 2px solid var(--line); border-radius: var(--r); padding: 26px; display: grid; gap: 18px; box-shadow: var(--shadow); }
+.tcard dl { margin: 0; display: grid; gap: 14px; }
+.tcard dt { font: 800 13px/1 var(--f-display); letter-spacing: .12em; color: var(--muted); }
+.tcard dd { margin: 6px 0 0; font-size: 15.5px; line-height: 1.65; }
+.tcard code, p code, li code { font: 500 .88em var(--f-mono); background: var(--door); padding: .1em .35em; border-radius: 6px; }
+pre.code { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: var(--r); padding: 22px 24px; overflow-x: auto; font: 500 13.5px/1.75 var(--f-mono); }
+pre.code .c { color: var(--code-dim); }
+pre.code .k { color: var(--code-key); }
+.code-cap { font-size: 14px; color: var(--muted); margin-top: 10px; }
+
+/* 備課三步 */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; counter-reset: s; padding: 0; margin: 0; }
+.steps li { list-style: none; counter-increment: s; background: var(--card); border: 2px solid var(--line); border-radius: var(--r); padding: 22px; display: grid; gap: 10px; align-content: start; }
+.steps li::before { content: counter(s); font: 800 40px/1 var(--f-display); }
+.steps p { font-size: 15.5px; color: var(--muted); line-height: 1.65; }
+
+/* 參考排法時間軸 */
+.timeline { overflow-x: auto; padding-bottom: 6px; }
+.bar { display: flex; min-width: 760px; height: 72px; border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+.bar div { display: grid; place-items: center; text-align: center; font: 700 12.5px/1.3 var(--f-body); padding: 4px; border-right: 2px solid var(--line); }
+.bar div:last-child { border-right: 0; }
+.bar .b { background: var(--lavender); color: var(--lavender-ink); }
+.bar .c { background: var(--yellow); color: var(--yellow-ink); }
+.bar .s { background: var(--mint); color: var(--mint-ink); }
+.bar .x { background: var(--coral); color: var(--coral-ink); }
+.bar .r { background: var(--door); color: var(--muted); }
+.ticks { display: flex; min-width: 760px; justify-content: space-between; font: 500 12px/1 var(--f-mono); color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+/* 隱私與限制 */
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 32px; }
+.two ul { margin: 14px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.two li { font-size: 16px; }
+
+/* 文件連結 */
+.docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.docs a { display: grid; gap: 4px; text-decoration: none; padding: 18px 20px; border: 2px solid var(--line); border-radius: 18px; background: var(--card); transition: transform .15s; }
+.docs a:hover { transform: translateY(-2px); }
+.docs b { font-weight: 800; }
+.docs span { font-size: 14px; color: var(--muted); }
+footer { padding-block: 40px 56px; color: var(--muted); font-size: 14px; border-top: 2px solid var(--line); }
+
+@media (max-width: 860px) {
+  .hero-grid, .card-demo { grid-template-columns: minmax(0, 1fr); }
+  .phones { height: auto; aspect-ratio: 1 / .95; max-width: 520px; width: 100%; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .mag, .mag:hover { transform: none; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Google 試算表 × Apps Script ／ 開源教材</p>
+      <h1 style="margin-top:16px">把家裡的<span class="hl">小事</span>，<br>做成一堂 GAS 課</h1>
+      <p class="lede">一個真的能用的家庭管理網頁：物品效期、購物認領、家務分工、家電保養。程式拆成十個模組，每個都附教學卡。上課順序由你決定。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/LCCtaiwan/household-platform">到 GitHub 取得程式</a>
+        <a class="btn" href="#modules">看模組地圖</a>
+      </div>
+    </div>
+    <div class="phones" aria-label="網頁在手機上的三個畫面">
+      <figure class="phone p1" style="margin:0"><span class="pin" style="background:var(--mint)"></span><img src="images/screen-inventory.jpg" alt="物品頁：每個物品顯示數量、效期狀態和存放位置" width="780" height="1688"></figure>
+      <figure class="phone p2" style="margin:0"><span class="pin" style="background:var(--coral)"></span><img src="images/screen-home.jpg" alt="今日首頁：快到期、要買、家務待辦、家電保養四個數字" width="780" height="1688"></figure>
+      <figure class="phone p3" style="margin:0"><span class="pin" style="background:var(--lavender)"></span><img src="images/screen-shopping.jpg" alt="購物清單：認領、確認買回和比價按鈕" width="780" height="1688"></figure>
+    </div>
+  </div>
+</header>
+
+<section class="door">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">給要教 GAS 的老師</p>
+      <h2>你拿到的不是課表，是可以自己排的材料</h2>
+      <p class="lede">每位老師的時數和學員都不一樣。這裡提供完整成品和拆好的模組，挑哪些、先教哪個，由你決定。</p>
+    </div>
+    <ul class="get">
+      <li><b>可以直接部署的完成品</b><span>貼進 Apps Script、執行一次初始化就能用，先自己玩過再備課。</span></li>
+      <li><b>模組地圖</b><span>十個模組各由哪些檔案組成、要先有哪些模組，一眼看出能怎麼排。</span></li>
+      <li><b>每個模組一張教學卡</b><span>能教的觀念、先看哪幾個函式、適合的練習、怎樣算完成。</span></li>
+      <li><b>138 項本機測試</b><span>每個模組都能單獨跑測試；改完程式先確認沒有改壞。</span></li>
+      <li><b>一份參考排法</b><span>210 分鐘實體工作坊的實際排法，當成其中一種範例。</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="modules">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">模組地圖</p>
+      <h2>十塊磁鐵，依賴關係寫在上面</h2>
+      <p class="lede">每塊磁鐵底下的標籤是「要先有」的模組。只要前面的模組在，順序可以自由調整，也可以整塊拿掉。</p>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--lavender)"></i>底座</span>
+      <span><i style="background:var(--yellow)"></i>核心流程</span>
+      <span><i style="background:var(--mint)"></i>家人協作</span>
+      <span><i style="background:var(--coral)"></i>延伸</span>
+    </div>
+    <div class="magnets">
+      <article class="mag base"><h3>底座</h3><p>登入身分、讀寫試算表、所有寫入的共通路徑（去重、版本、上鎖、紀錄）。</p><p class="files">Ops.gs · Auth.gs · Db.gs · Config.gs</p><div class="needs"><span class="none">從這裡開始</span></div></article>
+      <article class="mag core"><h3>物品與入庫</h3><p>商品主檔和效期批次分開；同一商品不同效期不合併。</p><p class="files">Inventory.gs · Intake.gs</p><div class="needs"><span>底座</span></div></article>
+      <article class="mag core"><h3>庫存異動</h3><p>取用、丟棄、盤點都新增一筆異動紀錄；不會扣成負數。</p><p class="files">Stock.gs</p><div class="needs"><span>物品與入庫</span></div></article>
+      <article class="mag core"><h3>提醒規則</h3><p>即期天數、低庫存、首頁排序都集中在一個檔，最適合讓學員動手改。</p><p class="files">Rules.gs</p><div class="needs"><span>底座</span></div></article>
+      <article class="mag core"><h3>今日首頁</h3><p>從多張表整理出「今天要處理的事」。</p><p class="files">Home.gs · ViewHome.html</p><div class="needs"><span>物品與入庫</span><span>提醒規則</span></div></article>
+      <article class="mag collab"><h3>購物清單</h3><p>需求 → 認領 → 買回直接入庫；同一筆按兩次也只入庫一次。</p><p class="files">Shopping.gs</p><div class="needs"><span>物品與入庫</span></div></article>
+      <article class="mag collab"><h3>家庭待辦與家電保養</h3><p>週期任務、保養完成自動排下一次；兩者互相引用，請一起教。</p><p class="files">Tasks.gs · Assets.gs</p><div class="needs"><span>購物清單</span></div></article>
+      <article class="mag collab"><h3>成員與共用</h3><p>角色權限在後端檢查；加入家人時自動共用試算表，失敗會補償。</p><p class="files">Admin.gs · Sharing.gs</p><div class="needs"><span>底座</span></div></article>
+      <article class="mag ext"><h3>照片與條碼草稿</h3><p>Gemini 看照片、Open Food Facts 查條碼；只產生草稿，要人確認。</p><p class="files">Adapters.gs</p><div class="needs"><span>物品與入庫</span></div></article>
+      <article class="mag ext"><h3>操作紀錄與復原</h3><p>用新增反向紀錄來復原；資料被別人改過就拒絕，不蓋掉新資料。</p><p class="files">Audit.gs · Reverse.gs</p><div class="needs"><span>庫存異動</span></div></article>
+    </div>
+    <p class="note">想讓學員從零寫某個模組？保留函式外殼、清空內容，比直接刪檔安全。網頁能呼叫的函式都登記在 <code>Config.gs</code>，刪了檔卻沒刪登記，檢查指令會直接報錯。</p>
+  </div>
+</section>
+
+<section class="door">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">教學卡長這樣</p>
+      <h2>以「提醒規則」為例</h2>
+    </div>
+    <div class="card-demo">
+      <div class="tcard">
+        <dl>
+          <div><dt>能教的觀念</dt><dd>把判斷邏輯和資料存取分開；邊界值（今天到期、剛好第 7 天、日期空白）；設定覆寫預設值。</dd></div>
+          <div><dt>先看哪裡</dt><dd><code>Rules.gs</code> 的 <code>DEFAULT_RULES</code>、<code>classifyExpiry_</code>、<code>isLowStock_</code></dd></div>
+          <div><dt>適合的練習</dt><dd>把食品即期天數從 7 天改成 3 天；讓「低庫存」排到「即期」前面。用 AI 協助時，限定只改這一個檔。</dd></div>
+          <div><dt>驗收</dt><dd>指令：<code>node --test tests/rules.test.js</code><br>畫面：首頁的即期清單和摘要數字一致，空白日期顯示「未填」。</dd></div>
+        </dl>
+      </div>
+      <div>
+<pre class="code" aria-label="Rules.gs 開頭的預設規則"><span class="k">var</span> DEFAULT_RULES = {
+  <span class="c">// 即期天數：距到期日幾天內提醒</span>
+  expiryWarningDays: {
+    food: <span class="k">7</span>,       <span class="c">// 食品</span>
+    medicine: <span class="k">30</span>,  <span class="c">// 藥品</span>
+    daily: <span class="k">30</span>,     <span class="c">// 日用品</span>
+    other: <span class="k">14</span>      <span class="c">// 其他</span>
+  },
+  <span class="c">// 今天起算，三天內列為近期待辦</span>
+  taskWindowDays: <span class="k">3</span>,
+  <span class="c">// 首頁排序：越前面越優先</span>
+  homePriority: [
+    <span class="k">'expired_food'</span>, <span class="k">'expiring'</span>,
+    <span class="k">'overdue_task'</span>, <span class="k">'lowstock'</span>,
+    <span class="k">'shopping'</span>, <span class="k">'due_task'</span>, <span class="k">'other'</span>
+  ]
+};</pre>
+        <p class="code-cap">程式碼本身附中文註解。昨天到期算「已過期」，今天到期還算「即期」，全部用台北時區的日期判斷。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">備課</p>
+      <h2>三步架好你的示範環境</h2>
+    </div>
+    <ol class="steps">
+      <li><h3>部署</h3><p>建一份試算表，把 <code>src/</code> 貼進 Apps Script，執行 <code>setupSpreadsheet</code>，部署成網頁應用程式（以存取者身分執行）。</p></li>
+      <li><h3>放示範資料</h3><p>執行 <code>seedDemoData</code>，建立鮮乳、洗衣精、飲水機濾心三筆匿名資料，打開就有東西可以操作。</p></li>
+      <li><h3>準備第二個帳號</h3><p>成員權限要兩個帳號才看得出差異。第二個帳號用無痕視窗開正式網址，第一次自己授權。</p></li>
+    </ol>
+    <p class="lede" style="margin-top:24px">授權時出現「Google 尚未驗證這個應用程式」是正常的，因為這是你自己的副本。更多教室卡點見<a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/teaching/%E5%82%99%E8%AA%B2%E6%8C%87%E5%8D%97.md">備課指南</a>。</p>
+  </div>
+</section>
+
+<section class="door">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">參考排法</p>
+      <h2>一場 210 分鐘工作坊是這樣排的</h2>
+      <p class="lede">底座、入庫、異動、規則、首頁、購物在課堂完成；照片辨識和兩帳號由講師示範；待辦、保養、後台留到課後。這只是其中一種排法。</p>
+    </div>
+    <div class="timeline" role="img" aria-label="210 分鐘時間軸：展示與準備 45 分鐘、入庫 25、異動 20、休息 10、規則與首頁 25、購物 20、示範 20、部署 20、驗收與分享 25">
+      <div class="bar">
+        <div class="r" style="flex:45">展示、AI 工具、建副本</div>
+        <div class="c" style="flex:25">入庫</div>
+        <div class="c" style="flex:20">異動</div>
+        <div class="r" style="flex:10">休息</div>
+        <div class="c" style="flex:25">規則與首頁</div>
+        <div class="s" style="flex:20">購物</div>
+        <div class="x" style="flex:20">照片・兩帳號示範</div>
+        <div class="b" style="flex:20">部署</div>
+        <div class="r" style="flex:25">驗收、分享</div>
+      </div>
+      <div class="ticks"><span>0</span><span>45</span><span>90</span><span>145</span><span>185</span><span>210 分</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <p class="eyebrow">隱私</p>
+      <h2 style="font-size:28px;margin-top:10px">資料留在使用者自己的試算表</h2>
+      <ul>
+        <li>本專案沒有任何外部伺服器。</li>
+        <li>照片只在按下辨識時送到 Gemini；條碼查詢只送出條碼。</li>
+        <li>Gemini 金鑰放在指令碼屬性。專案編輯者看得到金鑰，只讓可信任的人改程式。</li>
+      </ul>
+    </div>
+    <div>
+      <p class="eyebrow">已知限制</p>
+      <h2 style="font-size:28px;margin-top:10px">上課前先知道這些</h2>
+      <ul>
+        <li>家人有試算表編輯權，可以直接改表；角色權限是防誤操作，不防刻意繞過。</li>
+        <li>沒有即時相機掃碼；照片只收 JPEG／PNG，iPhone 的 HEIC 要先轉。</li>
+        <li>沒有推播、Email、LINE 通知，也不能離線使用。</li>
+        <li>本機測試用假的 GAS 環境；多帳號、手機拍照、Gemini 都要實際部署後驗證。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="door">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">文件</p>
+      <h2>接下來讀這些</h2>
+    </div>
+    <div class="docs">
+      <a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/teaching/%E6%A8%A1%E7%B5%84%E5%9C%B0%E5%9C%96.md"><b>模組地圖</b><span>檔案、函式、測試與依賴關係對照表</span></a>
+      <a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/teaching/%E6%95%99%E5%AD%B8%E5%8D%A1.md"><b>教學卡</b><span>十個模組各一張</span></a>
+      <a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/teaching/%E5%82%99%E8%AA%B2%E6%8C%87%E5%8D%97.md"><b>備課指南</b><span>部署、起始副本、兩帳號、卡點、課前清單</span></a>
+      <a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/teaching/%E5%8F%83%E8%80%83%E8%AA%B2%E8%A1%A8.md"><b>參考課表</b><span>210 分鐘逐段進度與停點</span></a>
+      <a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/%E6%8A%80%E8%A1%93%E8%AA%AA%E6%98%8E.md"><b>技術說明</b><span>權限、共用、指令碼屬性、規格偏離</span></a>
+      <a href="https://github.com/LCCtaiwan/household-platform/blob/main/docs/SPEC.md"><b>完整規格</b><span>資料模型、介面契約、15 項驗收</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">MIT 授權。為教學與個人家庭使用設計，不提供任何保證。畫面截圖使用本機測試資料。</div>
+</footer>
+</body>
+</html>

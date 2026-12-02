@@ -1,0 +1,19 @@
+{
+  "name": "household-platform",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node tests/tools/check-syntax.js",
+    "build:harness": "node tests/ui/build-harness.js",
+    "test:ui": "node tests/ui/build-harness.js && node tests/ui/run-layout.mjs"
+  },
+  "license": "MIT",
+  "description": "Google Sheets + Apps Script 家庭物品、效期、購物與待辦管理（教學用）",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LCCtaiwan/household-platform.git"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

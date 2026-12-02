@@ -1,0 +1,519 @@
+<script>
+App.views.admin = async function(host, isCurrent) {
+  var results = await Promise.all([
+    App.read('adminListMembers', {}),
+    App.read('listAudit', {limit: 50}),
+    App.read('getBootstrap', {}),
+    api.call('getAppUrls', {})
+  ]);
+
+  var r = results[0];
+  var audits = results[1];
+
+  if (!r.ok || !audits.ok || !results[2].ok) {
+    App.errorState(host, !r.ok ? r : !audits.ok ? audits : results[2]);
+    return;
+  }
+
+  if (isCurrent && !isCurrent()) {
+    return;
+  }
+
+  var boot = results[2].data;
+  App.updateBootstrap(boot);
+
+  App.heading(
+    host,
+    '東西怎麼分類',
+    '點名稱可以改，提醒天數用加減調整。'
+  );
+
+  var links = App.card(host, '家庭網址');
+  var urls = results[3];
+  if (!urls.ok) {
+    App.showError(links, urls);
+    links.append(App.button('重新取得網址', App.render));
+  } else {
+    var actions = App.el('div', null, 'actions');
+    var fallback = App.el('div');
+    function copyUrl(label, url) {
+      return App.button('複製' + label, async function() {
+        fallback.replaceChildren();
+        try {
+          await navigator.clipboard.writeText(url);
+          App.toast('已複製' + label);
+        } catch (error) {
+          var text = App.el('textarea', null, 'app-url');
+          text.value = url;
+          text.readOnly = true;
+          text.setAttribute('aria-label', label);
+          fallback.append(App.el('p', '無法自動複製，請選取下方網址後複製。'), text);
+          text.focus();
+          text.select();
+        }
+      });
+    }
+    actions.append(copyUrl('後台網址', urls.data.admin), copyUrl('家人用網址', urls.data.app));
+    links.append(actions, fallback);
+  }
+
+  function memberForm(container, member) {
+    var m = member || {};
+    var version = m.version;
+    var f = App.el('form');
+    container.append(f);
+    App.field(f, 'principalRef', 'Google 帳號（電子信箱）', m.principalRef || '', 'email');
+    App.field(f, 'displayName', '顯示名稱', m.displayName || '');
+
+    App.field(f, 'role', '角色', m.role || 'member', 'select', [{
+      id: 'member',
+      name: '家庭成員'
+    }, {
+      id: 'admin',
+      name: '管理者'
+    }]);
+
+    App.field(f, 'status', '狀態', m.status || 'active', 'select', [{
+      id: 'active',
+      name: '啟用'
+    }, {
+      id: 'disabled',
+      name: '停用'
+    }]);
+
+    App.bind(f, 'adminUpdateMember', function() {
+      var p = App.values(f);
+
+      if (m.memberId) {
+        p.memberId = m.memberId;
+      }
+
+      return p;
+    }, {
+      formKey: 'member:' + (m.memberId || 'new'),
+
+      expectedVersion: function() {
+        return version;
+      },
+
+      reload: async function() {
+        var fresh = await api.call('adminListMembers', {});
+
+        if (fresh.ok) {
+          var n = fresh.data.find(function(x) {
+            return x.memberId === m.memberId;
+          });
+
+          if (n) {
+            version = n.version;
+            App.toast('已取得最新資料，輸入仍保留');
+          }
+        } else {
+          App.showError(f, fresh);
+        }
+      },
+
+      onSuccess: App.start
+    });
+  }
+
+  var members = App.card(host, '成員與權限');
+  var sharingResult = App.el('div', null, 'sharing-result');
+  sharingResult.setAttribute('role', 'status');
+  sharingResult.setAttribute('aria-live', 'polite');
+  var memberBadges = [];
+  var syncingSharing = false;
+  async function syncSharing(button) {
+    if (syncingSharing) {
+      return;
+    }
+    syncingSharing = true;
+    sharingResult.replaceChildren();
+    try {
+      var result = await api.call('adminSyncSharing', {}, {button: button, formKey: 'sync-sharing'});
+      if (!result.ok) {
+        App.showError(sharingResult, result);
+        return;
+      }
+      sharingResult.append(App.el('p', result.data.added.length ?
+        '已新增共用：' + result.data.added.join('、') : '所有啟用成員都已共用，無須新增。'));
+      sharingResult.append(App.el('p', result.data.nonMemberEditors.length ?
+        '以下非成員或停用成員仍有編輯權限（未自動移除），請管理員到試算表共用設定決定：' +
+          result.data.nonMemberEditors.join('、') : '沒有非成員仍持有編輯權限。'));
+      var fresh = await api.call('adminListMembers', {});
+      if (!fresh.ok) {
+        App.showError(sharingResult, fresh);
+        return;
+      }
+      memberBadges.forEach(function(entry) {
+        var updated = fresh.data.find(function(m) { return m.memberId === entry.member.memberId; });
+        if (updated) {
+          entry.member.shared = updated.shared;
+          renderSharingBadge(entry);
+        }
+      });
+    } finally {
+      syncingSharing = false;
+    }
+  }
+  var sync = App.button('同步試算表共用', function() { return syncSharing(sync); });
+  members.append(sync, sharingResult);
+
+  function renderSharingBadge(entry) {
+    entry.host.replaceChildren();
+    if (entry.member.shared) {
+      entry.host.append(App.badge('active', '已共用'));
+    } else {
+      var repair = App.button('未共用（點此修正）', function() {
+        if (entry.member.status !== 'active') {
+          entry.detail.open = true;
+          entry.detail.querySelector('[name="status"]').focus();
+          App.toast('此成員已停用，請改為啟用並儲存，就會自動共用。');
+          return;
+        }
+        return syncSharing(repair);
+      }, 'badge amber');
+      repair.setAttribute('aria-label', entry.member.displayName + '：未共用（點此修正）');
+      entry.host.append(repair);
+    }
+  }
+
+  var add = App.el('details', null, 'details');
+  add.append(App.el('summary', '新增家庭成員'));
+  members.append(add);
+  memberForm(add);
+
+  r.data.forEach(function(m) {
+    var detail = App.el('details', null, 'details batch');
+
+    detail.append(App.el(
+      'summary',
+      m.displayName + ' · ' + ClientCore.statusLabel(m.role).text + ' · ' +
+        ClientCore.statusLabel(m.status).text
+    ));
+
+    members.append(detail);
+    var badge = App.el('div');
+    members.append(badge);
+    var entry = {member: m, host: badge, detail: detail};
+    memberBadges.push(entry);
+    renderSharingBadge(entry);
+    memberForm(detail, m);
+  });
+
+  function settingForm(title, key, renderFields, target) {
+    var c = App.card(target || host, title);
+    var f = App.el('form');
+    var version = boot.settingVersions[key];
+    c.append(f);
+    var get = renderFields(f, boot.settings[key]);
+
+    App.bind(f, 'adminUpdateSettings', function() {
+      try {
+        return {
+          key: key,
+          value: get()
+        };
+      } catch (error) {
+        App.showError(f, {error: {message: error.message}});
+
+        return null;
+      }
+    }, {
+      label: key === 'categories' ? '儲存分類' : key === 'locations' ? '儲存位置' : key === 'rules' ? '儲存提醒天數' : '儲存',
+      formKey: 'setting:' + key,
+      onError: function(response) {
+        if (get.onError) {
+          get.onError(response);
+        }
+      },
+
+      expectedVersion: function() {
+        return version;
+      },
+
+      reload: async function() {
+        var fresh = await api.call('getBootstrap', {});
+
+        if (fresh.ok) {
+          version = fresh.data.settingVersions[key];
+          App.toast('已取得最新資料，輸入仍保留');
+        } else {
+          App.showError(f, fresh);
+        }
+      },
+
+      onSuccess: App.start
+    });
+    return c;
+  }
+
+  var household = settingForm('家庭名稱', 'householdName', function(f, value) {
+    var i = App.field(f, 'value', '家庭名稱', value);
+
+    return function() {
+      return i.value;
+    };
+  });
+
+  var dayFields = {};
+  var categoryRows = [];
+  var rulesForm;
+  var colors = {food: 'coral', daily: 'yellow', medicine: 'lavender', other: 'mint'};
+
+  function syncDays() {
+    categoryRows.forEach(function(entry) {
+      var type = entry.reminder.value;
+      var days = dayFields[type] ? dayFields[type].value : boot.settings.effectiveRules.expiryWarningDays[type];
+      entry.days.textContent = days;
+      entry.note.textContent = '到期前 ' + days + ' 天提醒我';
+      entry.tile.className = 'icon-tile magnet-' + colors[type];
+      entry.less.disabled = entry.removed || Number(days) <= 1;
+      entry.more.disabled = entry.removed || Number(days) >= 365;
+    });
+  }
+
+  function optionRows(key, title) {
+    var card = settingForm(title, key, function(form, value) {
+      var rows = [];
+      var list = App.el('div', null, key === 'locations' ? 'location-list' : 'category-list');
+      form.append(list);
+
+      function addRow(option) {
+        var category = key === 'categories';
+        var row = App.el('div', null, 'setting-row ' + (category ? 'category-row' : 'location-row'));
+        list.append(row);
+        var editor = App.el(category ? 'details' : 'div', null, category ? 'details category-editor' : 'location-editor');
+        if (category) {
+          editor.append(App.el('summary', '修改分類'));
+          editor.open = !option.name;
+        } else {
+          editor.hidden = !!option.name;
+        }
+        editor.id = 'option-editor-' + ClientCore.makeRequestId();
+        var nameButton = App.button(option.name || (category ? '新分類' : '新地方'), function() {
+          if (category) { editor.open = !editor.open; }
+          else { editor.hidden = !editor.hidden; }
+          nameButton.setAttribute('aria-expanded', String(category ? editor.open : !editor.hidden));
+          if (category ? editor.open : !editor.hidden) { name.focus(); }
+        }, category ? 'category-name' : 'location-pill magnet-' + ['mint', 'yellow', 'lavender', 'coral'][rows.length % 4]);
+        nameButton.setAttribute('aria-label', '修改' + (option.name || (category ? '新分類' : '新地方')));
+        nameButton.setAttribute('aria-expanded', String(!option.name));
+        nameButton.setAttribute('aria-controls', editor.id);
+        var name = App.field(editor, 'optionName', '名稱', option.name);
+        name.addEventListener('input', function() {
+          nameButton.textContent = name.value || (category ? '新分類' : '新地方');
+          nameButton.setAttribute('aria-label', '修改' + nameButton.textContent);
+          if (entry.less) {
+            entry.less.setAttribute('aria-label', nameButton.textContent + '少一天');
+            entry.more.setAttribute('aria-label', nameButton.textContent + '多一天');
+          }
+        });
+        var reminder;
+        if (category) {
+          reminder = App.field(editor, 'reminder', '提醒類型（同類型共用天數）', option.ruleCategory || 'other', 'select',
+            [['food', '食品'], ['medicine', '藥品'], ['daily', '日用品'], ['other', '其他']].map(function(item) {
+              return {id: item[0], name: item[1]};
+            }));
+          reminder.addEventListener('change', syncDays);
+        }
+        var entry = {id: option.id, box: row, name: name, reminder: reminder, removed: false};
+        if (category) {
+          entry.tile = App.el('div', null, 'icon-tile');
+          entry.tile.append(App.icon('inventory'));
+          var copy = App.el('div', null, 'category-copy');
+          entry.note = App.el('p');
+          copy.append(nameButton, entry.note);
+          var stepper = App.el('div', null, 'day-stepper');
+          function changeDays(delta) {
+            var input = dayFields[reminder.value];
+            input.value = Math.max(1, Math.min(365, Number(input.value) + delta));
+            rulesForm.dataset.dirty = 'true';
+            syncDays();
+          }
+          entry.less = App.button('−', function() { changeDays(-1); });
+          entry.more = App.button('+', function() { changeDays(1); });
+          entry.less.setAttribute('aria-label', (option.name || '新分類') + '少一天');
+          entry.more.setAttribute('aria-label', (option.name || '新分類') + '多一天');
+          entry.days = App.el('span', '', 'day-count');
+          entry.days.setAttribute('aria-live', 'polite');
+          stepper.append(entry.less, entry.days, entry.more);
+          row.append(entry.tile, copy, stepper);
+          categoryRows.push(entry);
+        } else {
+          row.append(nameButton);
+        }
+        var remove = App.button('刪除', function() {
+          entry.removed = !entry.removed;
+          row.classList.toggle('pending-removal', entry.removed);
+          name.disabled = entry.removed;
+          if (reminder) { reminder.disabled = entry.removed; }
+          remove.textContent = entry.removed ? '取消刪除' : '刪除';
+          form.dataset.dirty = 'true';
+          syncDays();
+        }, 'danger');
+        editor.append(remove);
+        row.append(editor);
+        rows.push(entry);
+        syncDays();
+      }
+
+      value.forEach(addRow);
+      var addOption = App.button(key === 'categories' ? '＋ 新增一種分類' : '＋ 新地方', function() {
+        addRow({id: 'option-' + ClientCore.makeRequestId().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48), name: '', ruleCategory: 'other'});
+        form.dataset.dirty = 'true';
+        rows[rows.length - 1].name.focus();
+      }, 'add-dashed ' + (key === 'categories' ? 'add-category' : ''));
+      if (key === 'locations') { list.append(addOption); }
+      else { form.append(addOption); }
+
+      var get = function() {
+        return rows.filter(function(row) { return !row.removed; }).map(function(row) {
+          if (!row.name.value.trim()) { throw Error('請幫每一列填上名稱'); }
+          var option = {id: row.id, name: row.name.value.trim()};
+          if (row.reminder) { option.ruleCategory = row.reminder.value; }
+          return option;
+        });
+      };
+      get.onError = function(response) {
+        var used = response.error.details && response.error.details.inUse || [];
+        used.forEach(function(item) {
+          var row = rows.find(function(row) { return row.id === item.id; });
+          if (row) {
+            var message = App.el('p', item.message, 'field-error row-error');
+            message.setAttribute('role', 'alert');
+            // 位置編輯器在錯誤時打開，讓訊息及取消刪除都看得到。
+            var locationEditor = key === 'locations' && row.box.querySelector('.location-editor');
+            if (locationEditor) {
+              locationEditor.hidden = false;
+              locationEditor.append(message);
+            } else { row.box.append(message); }
+          }
+        });
+      };
+      return get;
+    });
+    card.classList.add('option-section');
+  }
+
+  optionRows('categories', '分類管理');
+  var rulesCard = settingForm('提醒天數', 'rules', function(form) {
+    rulesForm = form;
+    form.append(App.el('p', '調好後按「儲存提醒天數」。同一提醒類型的分類會一起改。分類名稱和提醒類型請另外按「儲存分類」。', 'rules-note'));
+    var otherRules = App.more(form, '其他提醒設定');
+    var effective = boot.settings.effectiveRules;
+    [['food', '食品'], ['medicine', '藥品'], ['daily', '日用品'], ['other', '其他']].forEach(function(item) {
+      dayFields[item[0]] = App.field(otherRules, item[0], item[1] + '到期前幾天提醒（天）', effective.expiryWarningDays[item[0]], 'number');
+      dayFields[item[0]].addEventListener('input', syncDays);
+    });
+    var taskDays = App.field(otherRules, 'taskWindowDays', '待辦提前幾天顯示（天）', effective.taskWindowDays, 'number');
+    Object.values(dayFields).concat([taskDays]).forEach(function(input) {
+      input.min = '1'; input.max = '365'; input.step = '1'; input.required = true;
+    });
+    return function() {
+      var value = {expiryWarningDays: {}, taskWindowDays: ClientCore.reminderDays(taskDays.value)};
+      Object.keys(dayFields).forEach(function(key) { value.expiryWarningDays[key] = ClientCore.reminderDays(dayFields[key].value); });
+      return value;
+    };
+  });
+  rulesCard.classList.add('reminder-settings');
+  syncDays();
+  optionRows('locations', '東西放哪裡');
+  host.append(household, members);
+
+  var advanced = App.more(host, '進階');
+  settingForm('外部資料來源', 'sources', function(f, value) {
+    var barcode = App.field(f, 'barcode', '條碼商品查詢', String(value.barcode), 'select', [{
+      id: 'true',
+      name: '啟用'
+    }, {
+      id: 'false',
+      name: '停用'
+    }]);
+
+    var photo = App.field(f, 'photo', '照片草稿辨識', String(value.photo), 'select', [{
+      id: 'true',
+      name: '啟用'
+    }, {
+      id: 'false',
+      name: '停用'
+    }]);
+
+    return function() {
+      return {
+        barcode: barcode.value === 'true',
+        photo: photo.value === 'true'
+      };
+    };
+  }, advanced);
+
+  settingForm('照片大小上限', 'photoMaxBytes', function(f, value) {
+    var input = App.field(f, 'value', '每張照片上限（MB）', value / 1048576, 'number');
+
+    return function() {
+      return Math.round(Number(input.value) * 1048576);
+    };
+  }, advanced);
+
+  var audit = App.card(advanced, '操作紀錄與復原');
+
+  if (!audits.data.length) {
+    audit.append(App.el('p', '目前還沒有操作紀錄。'));
+  }
+
+  var actionNames = {
+    confirmIntake: '確認入庫',
+    consumeBatch: '登記取用',
+    discardBatch: '登記丟棄',
+    adjustBatch: '盤點數量',
+    createShopping: '新增購物需求',
+    claimShopping: '認領購物',
+    unclaimShopping: '取消認領',
+    confirmPurchase: '確認買回',
+    cancelShopping: '取消購物',
+    createTask: '新增待辦',
+    claimTask: '認領待辦',
+    completeTask: '完成待辦',
+    rescheduleTask: '改期待辦',
+    cancelTask: '取消待辦',
+    reopenTask: '重新開啟待辦',
+    saveAsset: '儲存設備',
+    completeMaintenance: '完成保養',
+    adminUpdateMember: '更新成員',
+    adminSyncSharing: '同步試算表共用',
+    adminUpdateSettings: '更新家庭設定',
+    reverseOperation: '復原操作',
+    updateProduct: '修改物品',
+    updateBatch: '修改批次',
+    archiveProduct: '封存物品',
+    seedDemoData: '建立示範資料'
+  };
+
+  audits.data.forEach(function(a) {
+    var row = App.el('div', null, 'batch');
+
+    row.append(
+      App.el('h3', actionNames[a.action] || '資料操作'),
+      App.badge(a.status),
+      App.el('p', String(a.time).replace('T', ' ').slice(0, 16) + ' · ' + App.memberName(a.actorId), 'muted')
+    );
+
+    if (a.status === 'committed' && ['confirmIntake', 'consumeBatch', 'discardBatch',
+      'adjustBatch'].includes(a.action)) {
+      var reverse = App.button('復原此操作', function() {
+        App.act(row, 'reverseOperation', {
+          operationId: a.operationId
+        }, null, reverse, 'reverse:' + a.operationId);
+      });
+
+      row.append(reverse);
+    }
+
+    if (['adminUpdateMember', 'adminSyncSharing'].includes(a.action)) {
+      row.append(App.el('p', '成員與共用不可自動復原；請在「成員與權限」修改，並核對試算表共用。', 'muted'));
+    }
+
+    audit.append(row);
+  });
+};
+</script>
