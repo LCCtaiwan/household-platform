@@ -1,5 +1,12 @@
 # 變更紀錄
 
+## 1.1.0（2026-12-02）整合成整套課程
+
+- 新增課前準備頁（docs/preclass/）
+- 新增上午「前端 × GAS Web App」簡報（docs/morning/slides.html）
+- 新增上午 Web App 教具：公告平台 V1–V5、離線預覽與 12 項測試（docs/morning/webapp/），`npm test` 一併執行
+- 介紹頁與 README 加上整套課程入口
+
 ## 1.0.0（2026-12-02）首次公開
 
 - 物品與效期批次、入庫、取用、丟棄、盤點

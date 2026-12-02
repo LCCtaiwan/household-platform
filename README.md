@@ -6,6 +6,19 @@
 
 專案介紹（網頁版）：<https://lcctaiwan.github.io/household-platform/>
 
+## 整套課程
+
+這個 repo 收了一整天 GAS 工作坊的教材，三段可以分開使用。
+
+| 段落 | 內容 | 位置 |
+|---|---|---|
+| 課前準備 | 帳號、工具安裝、先備知識 | [docs/preclass/](docs/preclass/index.html) |
+| 上午 | 前端 × GAS Web App 簡報（小林的公告報名平台） | [docs/morning/slides.html](docs/morning/slides.html) |
+| 上午 | Web App 教具：公告平台 V1–V5 與離線預覽 | [docs/morning/webapp/](docs/morning/webapp/README.md) |
+| 下午 | 智慧家庭管理平台（以下各節） | `src/`、`tests/`、`docs/teaching/` |
+
+網頁版可直接開：[課前準備](https://lcctaiwan.github.io/household-platform/preclass/)、[上午簡報](https://lcctaiwan.github.io/household-platform/morning/slides.html)、[Web App 教具預覽](https://lcctaiwan.github.io/household-platform/morning/webapp/preview/index.html)。
+
 ## 功能
 
 - 物品與效期批次：同一商品的不同效期、位置分開記錄
@@ -44,7 +57,7 @@
 
 ```sh
 npm run check   # 語法、HTML 腳本、manifest、公開函式檢查
-npm test        # 全部單元與整合測試（假的 GAS 環境，不連 Google）
+npm test        # 全部單元與整合測試（假的 GAS 環境，不連 Google），含上午 Web App 教具
 node --test tests/rules.test.js   # 只跑單一模組的測試
 ```
 

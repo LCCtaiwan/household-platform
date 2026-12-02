@@ -1,0 +1,37 @@
+# 簡報第 25 頁：只呈現資料讀寫層的關鍵改動，畫面仍沿用同一份模板。
+--- V3 本機模擬
++++ V4 GAS Web App
+@@ 讀取公告 @@
+-data = DEMO_DATA;
+-data.registrations = read('gas1212-registrations', DEMO_DATA.registrations);
++google.script.run
++  .withSuccessHandler(result => { data = result; render(); })
++  .withFailureHandler(error => showError(error.message))
++  .getAnnouncements();
+ # V3 只讀本機；V4 由 Code.gs 讀試算表並先把日期轉成字串。
+@@ 送出報名 @@
+-const result = DemoLogic.registration(event, data.registrations, demoUserId, TEST_NOW);
+-if (result.ok) write('gas1212-registrations', data.registrations);
++submitButton.disabled = true;
++google.script.run
++  .withSuccessHandler(result => {
++    submitButton.disabled = false;
++    if (result.ok) reloadAnnouncements(); else showError(result.reason);
++  })
++  .withFailureHandler(error => {
++    submitButton.disabled = false;
++    showError(error.message); // 輸入保留，方便重試。
++  })
++  .register(eventId, demoUserId);
+ # V4 的截止、重複、名額檢查搬到 Code.gs，鎖內重查後才寫入。
+@@ 伺服器新增 @@
++function getSs() {
++  return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
++}
++function register(eventId, demoUserId) {
++  const lock = LockService.getScriptLock();
++  lock.waitLock(10000);
++  try { /* 鎖內重新檢查，通過後 appendRow */ }
++  finally { lock.releaseLock(); }
++}
+ # 上方為教學示意，實際可執行版本請看 Code.gs。
