@@ -2,7 +2,7 @@
 
 ## 1.1.0（2026-12-02）整合成整套課程
 
-- 新增課前準備頁（docs/preclass/）
+- 新增課前準備頁 v4.3（docs/preclass/）：主線為 Agent＋clasp、備援為手動貼上，頁尾自動產生準備摘要
 - 新增上午「前端 × GAS Web App」簡報（docs/morning/slides.html）
 - 新增上午 Web App 教具：公告平台 V1–V5、離線預覽與 12 項測試（docs/morning/webapp/），`npm test` 一併執行
 - 介紹頁與 README 加上整套課程入口
