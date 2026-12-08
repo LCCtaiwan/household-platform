@@ -19,6 +19,16 @@
 
 網頁版可直接開：[課前準備](https://lcctaiwan.github.io/household-platform/preclass/)、[上午簡報](https://lcctaiwan.github.io/household-platform/morning/slides.html)、[Web App 教具預覽](https://lcctaiwan.github.io/household-platform/morning/webapp/preview/index.html)。
 
+### 下午延伸：從 V2 加上效期寄信
+
+以下午教材的 V2 完成包為起點，新增每天一封即期／過期提醒信，保留原本的畫面、效期規則與庫存流程。
+
+- [講師說明：改了什麼、怎麼做、實測結果](examples/v2-expiry-mail/docs/講師說明.md)
+- [完整範例與安裝入口](examples/v2-expiry-mail/README.md) · [下載練習 ZIP](examples/v2-expiry-mail.zip)
+- [驗證紀錄](examples/v2-expiry-mail/QA.md)：32 項本機測試全過；原測試副本已完成真正時間觸發、收件匣核對及防重寄實測。
+
+這份範例在 `examples/v2-expiry-mail/`，請在該資料夾操作並綁定自己的 Apps Script 副本。每位講師須自行授權寄信與設定觸發條件。
+
 ### 補充教材（選讀）
 
 之前 GAS 課程的 HTML 講義，放在 `docs/supplement/`，網頁版入口在[介紹頁的補充教材區](https://lcctaiwan.github.io/household-platform/#supplement)：課前延伸（Vibe Coding 專案準備）、上午複習（前端設計、網頁查文獻）、課後延伸（PubMed 電子報、LINE Bot 申請、金句收藏助手）。內容依當時課程撰寫，做法不同處以本課程為準。

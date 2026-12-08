@@ -13,8 +13,11 @@
 ## Completed Work
 
 - 2026-12-02：首次公開 1.0.0（功能見 CHANGELOG）；加入教學文件（模組地圖、教學卡、備課指南、參考課表）。
+- 2026-12-09（C-001，Air／air/v2-expiry-mail）：加入獨立 `examples/v2-expiry-mail/`，整理從 V2 新增效期寄信的講師說明、完整程式、15 項新增測試與實機證據。原 V2 的 17 項測試保留；公開包不含私人綁定或憑證。根目錄平台程式不變，沒有改 GitHub Pages 的 HTML 或發布設定。
 
 ## Verification Status
+
+- 本次 C-001 分享副本：`node --test tests/*.test.js` 在範例資料夾重跑 32 pass／0 fail；全部程式與測試和實測來源逐位元一致。Markdown 相對連結、59 檔 ZIP 完整性／一致性及私人識別／憑證掃描通過。根目錄程式未修改，沒有重跑其全部測試。
 
 - 本機：`npm run check`、`npm test` 通過。
 - 真實 GAS 已部署；以第二個帳號實測加入成員、自動共用與登入（部分通過，停用與換信箱尚未實測）。

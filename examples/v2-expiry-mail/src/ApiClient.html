@@ -1,0 +1,210 @@
+<script>
+var api = (function() {
+  var forms = {};
+  var cache = {};
+  var generation = 0;
+  var identity = '';
+  var viewAs = '';
+  var cachedFns = ['getBootstrap', 'getHome', 'listProducts', 'getProduct',
+    'listShopping', 'listTasks', 'listAssets', 'adminListMembers', 'listAudit'];
+
+  function cacheKey(fn, payload) {
+    var clean = {};
+    Object.keys(payload || {}).sort().forEach(function(key) {
+      var value = payload[key];
+      if (value !== '' && value !== false && value != null) {
+        clean[key] = value;
+      }
+    });
+    return identity + ':' + fn + ':' + JSON.stringify(clean);
+  }
+
+  function copy(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function clear() {
+    generation++;
+    cache = {};
+  }
+
+  // 只留在記憶體；重新確認帳號時一律清空，換人不沿用資料。
+  function setIdentity(value) {
+    clear();
+    forms = {};
+    identity = value || '';
+  }
+
+  function read(fn, payload, options) {
+    options = options || {};
+    var key = cacheKey(fn, payload);
+    var previous = cache[key];
+    var readGeneration = generation;
+
+    if (!previous) {
+      return call(fn, payload);
+    }
+
+    if (options.revalidate !== false) {
+      call(fn, payload).then(function(fresh) {
+        if (readGeneration !== generation) {
+          return;
+        }
+        if (fresh.ok && JSON.stringify(fresh.data) !== JSON.stringify(previous.data)) {
+          if (options.onUpdate) {
+            options.onUpdate(fresh);
+          }
+        } else if (!fresh.ok && options.onError) {
+          options.onError(fresh);
+        }
+      });
+    }
+
+    return Promise.resolve(copy(previous));
+  }
+
+  var readFns = [
+    'getBootstrap',
+    'getHome',
+    'listProducts',
+    'getProduct',
+    'listShopping',
+    'parseImageDraft',
+    'lookupBarcode',
+    'listTasks',
+    'listAssets',
+    'adminListMembers',
+    'getAppUrls',
+    'listAudit'
+  ];
+
+  function failure(error, requestId) {
+    return {
+      ok: false,
+      data: null,
+      error: error,
+
+      meta: {
+        requestId: requestId || null,
+        version: null,
+        replayed: false,
+        serverTime: null
+      }
+    };
+  }
+
+  function call(fnName, payload, options) {
+    options = options || {};
+    var write = !readFns.includes(fnName);
+    var key = options.formKey || (write ? fnName : cacheKey(fnName, payload));
+    var cacheGeneration = generation;
+    var readKey = cacheKey(fnName, payload);
+
+    var state = forms[key] || (forms[key] = {
+      requestId: null,
+      pending: null
+    });
+
+    if (state.pending) {
+      return state.pending;
+    }
+
+    if (write && !state.requestId) {
+      state.requestId = ClientCore.makeRequestId();
+    }
+
+    var requestId = write ? state.requestId : null;
+
+    var request = write ? {
+      requestId: requestId,
+      payload: payload || {}
+    } : Object.assign({}, payload || {});
+
+    if (viewAs) {
+      request.viewAs = viewAs;
+    }
+
+    if (write && options.expectedVersion != null) {
+      request.expectedVersion = options.expectedVersion;
+    }
+
+    var button = options.button;
+    var oldText = button && button.textContent;
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = '處理中…';
+    }
+
+    state.pending = new Promise(function(resolve) {
+      try {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          resolve(failure(ClientCore.classifyRunFailure(null), requestId));
+          return;
+        }
+
+        google.script.run.withSuccessHandler(function(response) {
+          if (!response || typeof response.ok !== 'boolean' || !response.meta) {
+            resolve(failure(ClientCore.classifyRunFailure(null), requestId));
+            return;
+          }
+
+          if (response.ok) {
+            state.requestId = null;
+            if (write) {
+              clear();
+            } else if (cacheGeneration === generation && cachedFns.includes(fnName)) {
+              cache[readKey] = copy(response);
+            }
+            resolve(response);
+            return;
+          }
+
+          if (!response.error) {
+            resolve(failure(ClientCore.classifyRunFailure(null), requestId));
+            return;
+          }
+
+          if (write && !['UPSTREAM_UNAVAILABLE', 'RATE_LIMITED', 'INTERNAL_ERROR'].includes(response.error.code)) {
+            state.requestId = null;
+          }
+
+          if (response.error.code === 'UNAUTHENTICATED') {
+            response.error.message = ClientCore.AUTH_MESSAGE;
+          }
+
+          resolve(response);
+        }).withFailureHandler(function(error) {
+          resolve(failure(ClientCore.classifyRunFailure(error), requestId));
+        })[fnName](request);
+      } catch (error) {
+        resolve(failure(ClientCore.classifyRunFailure(error), requestId));
+      }
+    }).finally(function() {
+      state.pending = null;
+
+      if (button) {
+        button.disabled = false;
+        button.textContent = oldText;
+      }
+    });
+
+    return state.pending;
+  }
+
+  return {
+    call: call,
+    read: read,
+    clear: clear,
+    setIdentity: setIdentity,
+    setViewAs: function(value) {
+      clear();
+      forms = {};
+      viewAs = value === 'member' ? 'member' : '';
+    },
+    remember: function(fn, payload, response) {
+      cache[cacheKey(fn, payload)] = copy(response);
+    }
+  };
+})();
+</script>

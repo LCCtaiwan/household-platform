@@ -1,0 +1,51 @@
+✔ home summary excludes zero batches and mine only includes assignments (224.468917ms)
+✔ demo seed yields expiring milk, low detergent, maintenance task and no demo members (37.237334ms)
+✔ AC01 intake persists across fresh reads (210.190958ms)
+✔ AC02 distinct expiry and location create two batches with correct totals (26.183708ms)
+✔ AC03 invalid quantities, dates and required fields never change domain sheets (50.732042ms)
+✔ AC04 same intake request replays original envelope with no writes (16.39325ms)
+✔ expiry email matches home at yesterday, today and day 7/8; reads do not change sheets (212.2585ms)
+✔ all categories use their existing warning windows (51.775625ms)
+✔ custom warning setting is read fresh and used by the email (26.443625ms)
+✔ different batches of the same product remain separate reminders (20.289917ms)
+✔ low stock alone does not send; an empty run does not prevent a later email (23.062458ms)
+✔ normal repeats send once per Taipei day; unresolved items are mailed tomorrow (23.066334ms)
+✔ a time-trigger context with no active user can mail as the effective owner (18.312625ms)
+✔ non-owner administrators and missing effective identity cannot send (26.262ms)
+✔ missing owner, initialization or active owner membership fails visibly (27.216041ms)
+✔ recipient is always the owner, even when extra arguments are supplied (11.961916ms)
+✔ mail failure leaves the date unset and allows a normal retry (12.899709ms)
+✔ exhausted mail quota does not send or mark success (9.733667ms)
+✔ lock contention fails before sending (10.515583ms)
+✔ a second overlapping invocation cannot send another email (11.093375ms)
+✔ date-record failure after sending reports possible delivery, not safe-to-retry success (10.4055ms)
+✔ AC07 yesterday today day7 day8 blank and Taipei UTC boundaries (244.768ms)
+✔ Settings override food warning to 3 is effective (30.723375ms)
+✔ AC08 equal below blank minimum and expired excluded from availability (23.908125ms)
+✔ home priority and consume suggestions sort dates with blanks last (23.32325ms)
+✔ shopping dedupe keeps quantity and reports unit and quantity mismatches (187.976209ms)
+✔ AC05 two claimers yield named conflict and unclaim permissions enforced (27.350708ms)
+✔ AC04 purchase splits batches, replays and prevents second intake under new request (33.807042ms)
+Unexpected server error Error: Injected write failure: StockMovements
+    at write (home-v2-expiry-mail/tests/helpers/gas-env.js:15:127)
+    at Object.setValues (home-v2-expiry-mail/tests/helpers/gas-env.js:23:27)
+    at Sheet.appendRow (home-v2-expiry-mail/tests/helpers/gas-env.js:27:83)
+    at rawWrite_ (Db.gs:172:13)
+    at Ops.gs:151:7
+    at Array.forEach (<anonymous>)
+    at applyChanges_ (Ops.gs:147:11)
+    at runWrite_ (Ops.gs:105:5)
+    at Object.confirmIntake (Intake.gs:4:10)
+    at Object.call (home-v2-expiry-mail/tests/helpers/gas-env.js:69:61)
+✔ stock consume discard adjust write signed movements and versions (193.15575ms)
+✔ AC05 stale consume conflicts and never makes stock negative; lock releases (25.550667ms)
+✔ lock timeout maps to RATE_LIMITED (12.584917ms)
+✔ mid-apply failure is audited, compensated and same request may retry safely (28.573959ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 960.965958

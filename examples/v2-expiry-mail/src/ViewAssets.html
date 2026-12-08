@@ -1,0 +1,161 @@
+<script>
+App.views.assets = async function(host) {
+  var results = await Promise.all([App.read('listAssets', {}), App.read('listProducts', {})]);
+  var r = results[0];
+  var products = results[1];
+
+  if (!r.ok || !products.ok) {
+    App.errorState(host, !r.ok ? r : products);
+    return;
+  }
+
+  App.heading(host, '家電與保養', '記下日期，保養不忘記。');
+
+  function assetForm(container, asset) {
+    var f = App.el('form');
+    container.append(f);
+    var a = asset || {};
+    var version = a.version;
+    App.field(f, 'name', '設備名稱', a.name || '');
+
+    App.field(f, 'productId', '關聯物品（可不選）', a.productId || '', 'select', [{
+      id: '',
+      name: '不關聯物品'
+    }].concat(products.data.map(function(p) {
+      return {
+        id: p.productId,
+        name: p.name
+      };
+    })));
+
+    App.field(
+      f,
+      'locationId',
+      '位置',
+      a.locationId || App.boot().settings.locations[0].id,
+      'select',
+      App.boot().settings.locations
+    );
+
+    App.field(f, 'warrantyEndDate', '保固截止日（可不填）', a.warrantyEndDate || '', 'date');
+    App.field(f, 'nextMaintenanceDate', '下次保養日（可不填）', a.nextMaintenanceDate || '', 'date');
+    App.field(f, 'intervalMonths', '每隔幾個月保養', a.intervalMonths || '', 'number');
+
+    App.bind(f, 'saveAsset', function() {
+      var p = App.values(f);
+
+      if (asset) {
+        p.assetId = asset.assetId;
+      }
+
+      return p;
+    }, {
+      formKey: 'asset:' + (a.assetId || 'new'),
+
+      expectedVersion: function() {
+        return version;
+      },
+
+      reload: async function() {
+        var fresh = await api.call('listAssets', {});
+
+        if (!fresh.ok) {
+          App.showError(f, fresh);
+          return;
+        }
+
+        var n = fresh.data.find(function(x) {
+          return x.assetId === a.assetId;
+        });
+
+        if (n) {
+          version = n.version;
+          App.toast('已取得最新資料，輸入仍保留');
+        }
+      }
+    });
+  }
+
+  var add = App.el('details', null, 'card details');
+  add.append(App.el('summary', '新增設備'));
+  host.append(add);
+  assetForm(add);
+
+  if (!r.data.length) {
+    App.empty(host, '還沒有設備資料', function() {
+      add.open = true;
+      add.querySelector('input').focus();
+    }, '新增設備');
+
+    return;
+  }
+
+  r.data.forEach(function(asset) {
+    var c = App.card(host, asset.name);
+
+    c.append(
+      App.el('p', App.locationName(asset.locationId), 'muted'),
+      App.el('p', '保固截止：' + ClientCore.formatDate(asset.warrantyEndDate)),
+      App.el('p', '下次保養：' + ClientCore.formatDate(asset.nextMaintenanceDate))
+    );
+
+    var actions = App.el('div', null, 'actions');
+    var panel = App.el('div');
+    c.append(actions, panel);
+
+    actions.append(App.button('修改設備', function() {
+      panel.replaceChildren();
+      assetForm(panel, asset);
+    }));
+
+    actions.append(App.button('完成保養', function() {
+      panel.replaceChildren();
+      var f = App.el('form');
+      panel.append(f);
+      App.field(f, 'completedDate', '實際完成日（空白為今天）', '', 'date');
+      App.field(f, 'note', '保養內容', '', 'textarea');
+      var version = asset.version;
+
+      App.bind(f, 'completeMaintenance', function() {
+        return Object.assign({
+          assetId: asset.assetId
+        }, App.values(f));
+      }, {
+        label: '確認保養完成',
+        formKey: 'maintenance:' + asset.assetId,
+
+        expectedVersion: function() {
+          return version;
+        },
+
+        reload: async function() {
+          var fresh = await api.call('listAssets', {});
+
+          if (fresh.ok) {
+            var a = fresh.data.find(function(x) {
+              return x.assetId === asset.assetId;
+            });
+
+            if (a) {
+              version = a.version;
+              App.toast('已取得最新資料，請確認本次尚未登記');
+            }
+          } else {
+            App.showError(f, fresh);
+          }
+        }
+      });
+    }));
+
+    var logs = App.el('details', null, 'details');
+    logs.append(App.el('summary', '保養紀錄（' + asset.maintenanceLogs.length + '）'));
+
+    asset.maintenanceLogs.forEach(function(l) {
+      logs.append(App.el('p', ClientCore.formatDate(l.completedDate) + ' · ' + (l.note ||
+        '未填寫內容')));
+    });
+
+    c.append(logs);
+  });
+};
+</script>
