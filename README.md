@@ -4,6 +4,8 @@
 
 這個 repo 提供給**想拿它當教材的老師**：完整成品、模組地圖、每個模組的教學卡和備課工具。上課順序由老師自己決定。
 
+**V2 效期寄信延伸：** [講師說明：改了什麼、怎麼做、實測結果](examples/v2-expiry-mail/docs/講師說明.md) · [下載完整練習包 ZIP](examples/v2-expiry-mail.zip?raw=true)
+
 專案介紹（網頁版）：<https://lcctaiwan.github.io/household-platform/>
 
 ## 整套課程
